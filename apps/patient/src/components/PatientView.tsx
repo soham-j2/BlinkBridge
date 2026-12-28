@@ -130,124 +130,135 @@ export const PatientView: React.FC<PatientViewProps> = ({
     >
       {/* Fixed status strip */}
       <header className="patient-status-strip" aria-label="System status">
-        <div className="status-items">
-          <div className="patient-brand-lockup">
-            <span className="patient-brand-badge">
-              <img
-                src={`${import.meta.env.BASE_URL}logo-mark.png`}
-                alt="BlinkBridge"
-                style={{ height: 22, width: 'auto', display: 'block' }}
-              />
+        {/* Top Row: Brand + Mode on left, Judge/Staff navigation on right */}
+        <div className="patient-header-row">
+          <div className="status-items">
+            <div className="patient-brand-lockup">
+              <span className="patient-brand-badge">
+                <img
+                  src={`${import.meta.env.BASE_URL}logo-mark.png`}
+                  alt="BlinkBridge"
+                  style={{ height: 22, width: 'auto', display: 'block' }}
+                />
+              </span>
+              <span className="patient-brand-name">BlinkBridge</span>
+            </div>
+
+            <span className="status-chip neutral">
+              Mode: {context.careMode === 'home' ? 'Home' : 'Hospital'}
             </span>
-            <span className="patient-brand-name">BlinkBridge</span>
           </div>
 
-          <span className={`status-chip ${engine.faceLostWarning ? 'urgent' : engine.cameraActive || engine.simulatedMode ? 'ok' : 'warn'}`}>
-            <Camera size={16} />
-            {engine.simulatedMode
-              ? 'Camera: SIMULATED'
-              : engine.faceLostWarning
-                ? 'Camera: Face lost (>3s)'
-                : engine.cameraActive
-                  ? 'Camera: OK'
-                  : 'Camera: Off'}
-          </span>
+          <div className="status-controls">
+            {engine.simulatedMode && (
+              <button
+                className="patient-staff-btn sim"
+                onMouseDown={() => onSetSimulatedClosed(true)}
+                onMouseUp={() => onSetSimulatedClosed(false)}
+                onMouseLeave={() => onSetSimulatedClosed(false)}
+                onTouchStart={() => onSetSimulatedClosed(true)}
+                onTouchEnd={() => onSetSimulatedClosed(false)}
+              >
+                <Eye size={16} /> Hold Blink (SIMULATED)
+              </button>
+            )}
 
-          <span className={`status-chip ${serverConnected ? 'ok' : 'urgent'}`}>
-            {serverConnected ? <Wifi size={16} /> : <WifiOff size={16} />}
-            {serverConnected ? 'Server: Connected' : 'Server: Offline'}
-          </span>
+            <button className="patient-staff-btn" onClick={onOpenGuide}>
+              How It Works
+            </button>
 
-          <span className="status-chip neutral">
-            Mode: {context.careMode === 'home' ? 'Home' : 'Hospital'}
-          </span>
+            <button className="patient-staff-btn" onClick={onGoSetup}>
+              <Settings size={15} /> Setup
+            </button>
 
-          <span className="status-chip neutral">
-            Request: {context.activeRequest ? context.activeRequest.status : 'None'}
-          </span>
+            <a
+              className="patient-console-btn"
+              href={
+                isHome
+                  ? `/family/?mode=family&session=${encodeURIComponent(getDemoSessionId())}`
+                  : `/nurse/?session=${encodeURIComponent(getDemoSessionId())}`
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              {isHome ? 'Family Console' : 'Nurse Console'}
+              <ExternalLink size={15} />
+            </a>
+          </div>
         </div>
 
-        <div className="status-controls">
-          {engine.simulatedMode && (
-            <button
-              className="patient-staff-btn sim"
-              onMouseDown={() => onSetSimulatedClosed(true)}
-              onMouseUp={() => onSetSimulatedClosed(false)}
-              onMouseLeave={() => onSetSimulatedClosed(false)}
-              onTouchStart={() => onSetSimulatedClosed(true)}
-              onTouchEnd={() => onSetSimulatedClosed(false)}
+        {/* Bottom Row: Live Telemetry on left, Display & Accessibility controls on right */}
+        <div className="patient-sub-row">
+          <div className="status-items">
+            <span className={`status-chip subtle ${engine.faceLostWarning ? 'urgent' : engine.cameraActive || engine.simulatedMode ? 'ok' : 'warn'}`}>
+              <Camera size={14} />
+              {engine.simulatedMode
+                ? 'Camera: SIMULATED'
+                : engine.faceLostWarning
+                  ? 'Camera: Face lost (>3s)'
+                  : engine.cameraActive
+                    ? 'Camera: OK'
+                    : 'Camera: Off'}
+            </span>
+
+            <span className={`status-chip subtle ${serverConnected ? 'ok' : 'urgent'}`}>
+              {serverConnected ? <Wifi size={14} /> : <WifiOff size={14} />}
+              {serverConnected ? 'Server: Connected' : 'Server: Offline'}
+            </span>
+
+            <span className="status-chip subtle neutral">
+              Request: {context.activeRequest ? context.activeRequest.status : 'None'}
+            </span>
+          </div>
+
+          <div className="status-controls">
+            <select
+              aria-label="Display mode"
+              className="patient-staff-select compact"
+              value={mode}
+              onChange={(e) => setMode(e.target.value as PatientDisplayMode)}
             >
-              <Eye size={16} /> Hold Blink (SIMULATED)
-            </button>
-          )}
+              <option value="pictures_voice">Pictures + Voice</option>
+              <option value="large_card">Large Single Card</option>
+              <option value="audio_first">Audio-First</option>
+            </select>
 
-          <select
-            aria-label="Display mode"
-            className="patient-staff-select"
-            value={mode}
-            onChange={(e) => setMode(e.target.value as PatientDisplayMode)}
-          >
-            <option value="pictures_voice">Pictures + Voice</option>
-            <option value="large_card">Large Single Card</option>
-            <option value="audio_first">Audio-First</option>
-          </select>
-
-          <button
-            className="patient-staff-btn"
-            onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? 'Unmute voice' : 'Mute voice'}
-          >
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
-
-          <button
-            className="patient-staff-btn"
-            onClick={() => setReducedMotion((r) => !r)}
-            title="Toggle reduced motion"
-          >
-            {reducedMotion ? 'Motion: Off' : 'Motion: On'}
-          </button>
-
-          <button
-            className="patient-staff-btn"
-            onClick={onToggleCameraPreview}
-            title="Caregiver: Show or hide corner camera footage"
-          >
-            {showCameraPreview ? <Eye size={16} /> : <EyeOff size={16} />}
-            {showCameraPreview ? 'Hide Camera' : 'Show Camera'}
-          </button>
-
-          {isHome && (
             <button
-              className="patient-staff-btn"
-              onClick={() => setShowRoomPanel((v) => !v)}
-              title="Show or hide SIMULATED Room IoT Panel"
+              className="patient-staff-btn compact"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? 'Unmute voice' : 'Mute voice'}
+              title={muted ? 'Unmute voice' : 'Mute voice'}
             >
-              {showRoomPanel ? 'Room: On' : 'Room: Off'}
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
             </button>
-          )}
 
-          <button className="patient-staff-btn" onClick={onOpenGuide}>
-            How It Works
-          </button>
+            <button
+              className="patient-staff-btn compact"
+              onClick={() => setReducedMotion((r) => !r)}
+              title="Toggle reduced motion"
+            >
+              {reducedMotion ? 'Motion: Off' : 'Motion: On'}
+            </button>
 
-          <button className="patient-staff-btn" onClick={onGoSetup}>
-            <Settings size={16} /> Setup
-          </button>
+            <button
+              className="patient-staff-btn compact"
+              onClick={onToggleCameraPreview}
+              title="Caregiver: Show or hide corner camera footage"
+            >
+              {showCameraPreview ? <Eye size={15} /> : <EyeOff size={15} />}
+              {showCameraPreview ? 'Hide Camera' : 'Show Camera'}
+            </button>
 
-          <a
-            className="patient-console-btn"
-            href={
-              isHome
-                ? `/family/?mode=family&session=${encodeURIComponent(getDemoSessionId())}`
-                : `/nurse/?session=${encodeURIComponent(getDemoSessionId())}`
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            {isHome ? 'Family Console' : 'Nurse Console'}
-            <ExternalLink size={15} />
-          </a>
+            {isHome && (
+              <button
+                className="patient-staff-btn compact"
+                onClick={() => setShowRoomPanel((v) => !v)}
+                title="Show or hide SIMULATED Room IoT Panel"
+              >
+                {showRoomPanel ? 'Room: On' : 'Room: Off'}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
