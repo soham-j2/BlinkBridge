@@ -7,20 +7,36 @@ interface RoomPanelProps {
   onCommand: (cmd: RoomCommand, value?: boolean | number) => void;
   onChangeSensors: (tempC: number, lightPct: number) => void;
   onToggleDisconnect: (disconnected: boolean) => void;
+  compact?: boolean;
 }
 
 export const RoomPanel: React.FC<RoomPanelProps> = ({
   telemetry,
   onCommand,
   onChangeSensors,
-  onToggleDisconnect
+  onToggleDisconnect,
+  compact = false
 }) => {
   const overrideActive =
     telemetry.overrideUntilMs !== null && Date.now() < telemetry.overrideUntilMs;
   const luxEstimate = Math.round((telemetry.lightLevelPct / 100) * 600);
+  const fanDuration =
+    telemetry.fanSpeed === 1 ? '1.6s' : telemetry.fanSpeed === 2 ? '0.9s' : '0.42s';
+  const windowSky =
+    telemetry.lightLevelPct >= 60
+      ? '#bae6fd'
+      : telemetry.lightLevelPct >= 30
+        ? '#64748b'
+        : '#0f172a';
+  const roomTintOpacity = telemetry.lightOn
+    ? 0
+    : Math.max(0, (100 - telemetry.lightLevelPct) / 170);
 
   return (
-    <section className="room-panel tech" aria-label="ESP32 Room IoT Gateway">
+    <section
+      className={`room-panel tech ${compact ? 'compact' : ''}`}
+      aria-label="ESP32 Room IoT Gateway"
+    >
       <div className="room-panel-header">
         <div>
           <h2 style={{ margin: 0, fontSize: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -64,6 +80,94 @@ export const RoomPanel: React.FC<RoomPanelProps> = ({
           <AlertTriangle size={14} /> {telemetry.lastError}
         </div>
       )}
+
+      {/* Realistic Live Smart Room Scene */}
+      <div className="room-scene-wrap">
+        <svg viewBox="0 0 440 210" className="room-scene-svg" aria-hidden="true">
+          {/* Room back wall & floor */}
+          <rect x="0" y="0" width="440" height="164" fill="#f4f4f5" />
+          <rect x="0" y="164" width="440" height="46" fill="#e4e4e7" />
+          <line x1="0" y1="164" x2="440" y2="164" stroke="#d4d4d8" strokeWidth="2" />
+
+          {/* Window reflecting ambient outdoor light */}
+          <rect x="28" y="34" width="92" height="72" rx="6" fill={windowSky} stroke="#52525b" strokeWidth="3" />
+          <line x1="74" y1="34" x2="74" y2="106" stroke="#52525b" strokeWidth="2" />
+          <line x1="28" y1="70" x2="120" y2="70" stroke="#52525b" strokeWidth="2" />
+
+          {/* Wall thermostat & lux sensor */}
+          <rect x="336" y="54" width="76" height="48" rx="8" fill="#18181b" stroke="#3f3f46" strokeWidth="2" />
+          <text x="374" y="75" textAnchor="middle" fill="#38bdf8" fontSize="13" fontWeight="700">
+            {telemetry.temperatureC.toFixed(0)}°C
+          </text>
+          <text x="374" y="92" textAnchor="middle" fill="#a1a1aa" fontSize="10" fontWeight="600">
+            {telemetry.lightLevelPct}% · {luxEstimate}lx
+          </text>
+
+          {/* Patient Bed & Bedside Table */}
+          <rect x="144" y="138" width="160" height="32" rx="6" fill="#d4d4d8" stroke="#71717a" strokeWidth="2" />
+          <rect x="144" y="114" width="10" height="62" rx="2" fill="#52525b" />
+          <rect x="294" y="128" width="10" height="48" rx="2" fill="#52525b" />
+          <rect x="156" y="124" width="38" height="16" rx="5" fill="#ffffff" stroke="#a1a1aa" strokeWidth="1.5" />
+          <path d="M192 138 Q245 122 296 138 L296 154 L192 154 Z" fill="#0d9488" opacity="0.88" />
+
+          {/* Bedside Table & Alert Buzzer Beacon */}
+          <rect x="314" y="134" width="46" height="40" rx="4" fill="#a1a1aa" stroke="#52525b" strokeWidth="1.5" />
+          <rect x="328" y="122" width="18" height="12" rx="3" fill={telemetry.buzzerOn ? '#dc2626' : '#3f3f46'} />
+          {telemetry.buzzerOn && (
+            <>
+              <circle cx="337" cy="118" r="14" fill="none" stroke="#dc2626" strokeWidth="2" opacity="0.8" />
+              <circle cx="337" cy="118" r="22" fill="none" stroke="#dc2626" strokeWidth="1.5" opacity="0.45" />
+            </>
+          )}
+
+          {/* Ceiling Fan (GPIO-04) */}
+          <line x1="220" y1="0" x2="220" y2="26" stroke="#3f3f46" strokeWidth="4" />
+          <g
+            className={telemetry.fanOn ? 'room-fan-blades' : ''}
+            style={
+              telemetry.fanOn
+                ? { animationDuration: fanDuration, transformOrigin: '220px 30px' }
+                : { transformOrigin: '220px 30px' }
+            }
+          >
+            <ellipse cx="182" cy="30" rx="34" ry="7" fill="#27272a" />
+            <ellipse cx="258" cy="30" rx="34" ry="7" fill="#27272a" />
+            <circle cx="220" cy="30" r="9" fill="#0d9488" />
+          </g>
+          {telemetry.fanOn && (
+            <g stroke="#0d9488" strokeWidth="2" strokeDasharray="4 4" opacity="0.65">
+              <path d="M185 48 Q195 66 185 84" fill="none" />
+              <path d="M220 50 Q230 68 220 88" fill="none" />
+              <path d="M255 48 Q265 66 255 84" fill="none" />
+            </g>
+          )}
+
+          {/* Ceiling / Pendant LED Lamp (GPIO-05) */}
+          <line x1="374" y1="0" x2="374" y2="22" stroke="#3f3f46" strokeWidth="2.5" />
+          <path d="M356 22 L392 22 L398 34 L350 34 Z" fill="#27272a" />
+          <circle cx="374" cy="35" r="7" fill={telemetry.lightOn ? '#fde047' : '#71717a'} />
+          {telemetry.lightOn && (
+            <polygon
+              points="350,35 398,35 436,164 290,164"
+              fill="#fef08a"
+              opacity="0.34"
+            />
+          )}
+
+          {/* Ambient darkness overlay when room is dark and lamp is off */}
+          {roomTintOpacity > 0 && (
+            <rect
+              x="0"
+              y="0"
+              width="440"
+              height="210"
+              fill="#090d12"
+              opacity={roomTintOpacity}
+              pointerEvents="none"
+            />
+          )}
+        </svg>
+      </div>
 
       {/* Technical GPIO Device Tiles */}
       <div className="room-devices-grid">

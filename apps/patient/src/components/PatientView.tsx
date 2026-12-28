@@ -123,6 +123,8 @@ export const PatientView: React.FC<PatientViewProps> = ({
   }, [stateName, context.menuId, context.highlightedIndex, highlightedItem, muted]);
 
   const isResting = stateName === 'RESTING';
+  const showRoomInPatient =
+    isHome && (showRoomPanel || context.menuId === 'home' || context.menuId === 'fan_speed');
 
   return (
     <div
@@ -263,7 +265,8 @@ export const PatientView: React.FC<PatientViewProps> = ({
       </header>
 
       {/* Main Patient Stage */}
-      <main className="patient-stage" style={{ flexDirection: 'column', gap: 18 }}>
+      <main className={`patient-stage ${showRoomInPatient ? 'with-room' : ''}`}>
+        <div className="patient-primary-col">
         {guidance && (
           <div
             className="patient-guidance-banner"
@@ -423,13 +426,18 @@ export const PatientView: React.FC<PatientViewProps> = ({
           </div>
         )}
 
-        {isHome && (showRoomPanel || context.menuId === 'home' || context.menuId === 'fan_speed') && (
-          <RoomPanel
-            telemetry={roomTelemetry}
-            onCommand={onRoomCommand}
-            onChangeSensors={onRoomSensors}
-            onToggleDisconnect={onRoomDisconnect}
-          />
+        </div>
+
+        {showRoomInPatient && (
+          <div className="patient-room-col">
+            <RoomPanel
+              compact
+              telemetry={roomTelemetry}
+              onCommand={onRoomCommand}
+              onChangeSensors={onRoomSensors}
+              onToggleDisconnect={onRoomDisconnect}
+            />
+          </div>
         )}
       </main>
     </div>

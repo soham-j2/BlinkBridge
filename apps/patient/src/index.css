@@ -436,9 +436,51 @@ button {
 .patient-stage {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px 24px;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+.patient-primary-col {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.patient-stage.with-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(370px, 0.95fr);
+  align-items: start;
+  gap: 20px;
+  padding: 14px 22px;
+}
+
+.patient-stage.with-room .patient-tile {
+  min-height: 152px;
+  padding: 18px 14px 14px;
+  gap: 10px;
+}
+
+.patient-stage.with-room .patient-tile-label {
+  font-size: 28px;
+}
+
+.patient-stage.with-room .patient-guidance-banner {
+  font-size: 24px;
+}
+
+.patient-room-col {
+  width: 100%;
+}
+
+@media (max-width: 1080px) {
+  .patient-stage.with-room {
+    grid-template-columns: 1fr;
+  }
 }
 
 .patient-guidance-banner {
@@ -720,9 +762,66 @@ button {
 }
 
 .patient-shell .room-panel {
-  max-width: 960px;
   width: 100%;
-  margin: 18px auto 0;
+  margin: 0;
+}
+
+.room-panel.compact {
+  padding: 12px 14px;
+  border-radius: 16px;
+}
+
+.room-panel.compact .room-panel-header {
+  margin-bottom: 8px;
+}
+
+.room-panel.compact .room-devices-grid {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.room-panel.compact .room-device-card {
+  padding: 8px;
+  gap: 4px;
+}
+
+.room-scene-wrap {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--setup-border);
+  margin-bottom: 12px;
+  background: #f4f4f5;
+}
+
+.room-panel.compact .room-scene-wrap {
+  margin-bottom: 8px;
+}
+
+.room-scene-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.room-panel.compact .room-scene-svg {
+  max-height: 165px;
+}
+
+@keyframes room-blade-pulse {
+  0% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.18);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.room-fan-blades {
+  animation: room-blade-pulse 0.8s linear infinite;
 }
 
 .room-panel-header {
