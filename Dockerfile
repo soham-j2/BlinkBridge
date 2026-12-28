@@ -1,11 +1,11 @@
 FROM node:22-slim AS frontend
 WORKDIR /app
 RUN corepack enable
-COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY shared ./shared
 COPY apps/patient ./apps/patient
 COPY apps/nurse ./apps/nurse
-RUN pnpm install --frozen-lockfile || pnpm install
+RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false || pnpm install --config.strict-dep-builds=false
 RUN VITE_BASE=/patient/ pnpm --filter @blinkbridge/patient build
 RUN VITE_BASE=/nurse/ pnpm --filter @blinkbridge/nurse build
 
