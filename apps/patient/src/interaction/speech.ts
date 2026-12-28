@@ -2,16 +2,17 @@ import type { AppLang } from './i18n';
 
 /**
  * Natural AI & Neural Speech wrapper:
- * 1. If the server has ELEVENLABS_API_KEY configured, streams ElevenLabs multilingual v2 audio
- *    (with in-memory blob caching for instant repeat menu playback).
- * 2. Otherwise automatically selects the best Neural / Natural / Online voice available in
- *    the browser's SpeechSynthesis engine for English, Hindi (hi-IN), or Marathi (mr-IN),
- *    avoiding the robotic legacy OS default voice.
+ * 1. Checks /api/demo-config once in the background; only uses /api/tts if ELEVENLABS_API_KEY
+ *    is configured on the server (so normal browser speech is never delayed by an async fetch).
+ * 2. Selects the best Neural / Natural / Online voice in SpeechSynthesis for English, Hindi, or
+ *    Marathi, resumes any stuck Chromium speechSynthesis pause state, and falls back to the
+ *    default OS voice if a cloud voice errors.
  */
 let pendingSpeakTimer: number | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let activeAudio: HTMLAudioElement | null = null;
-let elevenLabsAvailable: boolean | null = null;
+let elevenLabsAvailable = false;
+let configChecked = false;
 const ttsCache = new Map<string, string>();
 
 const LANG_BCP47: Record<AppLang, string> = {
@@ -20,6 +21,29 @@ const LANG_BCP47: Record<AppLang, string> = {
   mr: 'mr-IN'
 };
 
+if (typeof window !== 'undefined') {
+  // Pre-warm voice list & check whether server-side ElevenLabs is configured
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.getVoices();
+    } catch {
+      // ignore
+    }
+  }
+  if (typeof fetch === 'function') {
+    fetch('/api/demo-config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        configChecked = true;
+        elevenLabsAvailable = Boolean(data?.elevenLabsConfigured);
+      })
+      .catch(() => {
+        configChecked = true;
+        elevenLabsAvailable = false;
+      });
+  }
+}
+
 function selectNaturalVoice(lang: AppLang): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
@@ -27,7 +51,7 @@ function selectNaturalVoice(lang: AppLang): SpeechSynthesisVoice | null {
 
   const prefix = lang;
   const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(prefix));
-  const pool = matching.length > 0 ? matching : voices;
+  if (matching.length === 0) return null;
 
   const score = (v: SpeechSynthesisVoice): number => {
     let s = 0;
@@ -39,18 +63,24 @@ function selectNaturalVoice(lang: AppLang): SpeechSynthesisVoice | null {
     if (name.includes('neural')) s += 95;
     if (name.includes('online')) s += 80;
     if (name.includes('google')) s += 65;
-    if (name.includes('swara') || name.includes('aarohi') || name.includes('neerja') || name.includes('ava') || name.includes('aria')) {
+    if (
+      name.includes('swara') ||
+      name.includes('aarohi') ||
+      name.includes('neerja') ||
+      name.includes('ava') ||
+      name.includes('aria')
+    ) {
       s += 50;
     }
-    if (!v.localService) s += 20;
+    if (v.localService) s += 10;
     return s;
   };
 
-  return [...pool].sort((a, b) => score(b) - score(a))[0] ?? null;
+  return [...matching].sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
 async function tryElevenLabs(text: string, lang: AppLang): Promise<boolean> {
-  if (elevenLabsAvailable === false || typeof fetch === 'undefined') return false;
+  if (!elevenLabsAvailable || typeof fetch === 'undefined') return false;
   const cacheKey = `${lang}:${text}`;
   try {
     let objectUrl = ttsCache.get(cacheKey);
@@ -64,7 +94,6 @@ async function tryElevenLabs(text: string, lang: AppLang): Promise<boolean> {
         if (resp.status === 204) elevenLabsAvailable = false;
         return false;
       }
-      elevenLabsAvailable = true;
       const blob = await resp.blob();
       objectUrl = URL.createObjectURL(blob);
       ttsCache.set(cacheKey, objectUrl);
@@ -89,7 +118,7 @@ export function speakText(
   text: string,
   options?: { muted?: boolean; rate?: number; lang?: AppLang }
 ): void {
-  if (options?.muted || typeof window === 'undefined') return;
+  if (options?.muted || typeof window === 'undefined' || !text.trim()) return;
   const lang: AppLang = options?.lang ?? 'en';
 
   if (pendingSpeakTimer !== null) {
@@ -101,7 +130,7 @@ export function speakText(
     activeAudio = null;
   }
 
-  if (elevenLabsAvailable !== false) {
+  if (configChecked && elevenLabsAvailable) {
     void tryElevenLabs(text, lang).then((played) => {
       if (!played) {
         speakWithBrowserVoice(text, lang, options?.rate);
@@ -113,15 +142,23 @@ export function speakText(
   speakWithBrowserVoice(text, lang, options?.rate);
 }
 
-function speakWithBrowserVoice(text: string, lang: AppLang, rate?: number): void {
+function speakWithBrowserVoice(
+  text: string,
+  lang: AppLang,
+  rate?: number,
+  skipCustomVoice = false
+): void {
   if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
     try {
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       pendingSpeakTimer = window.setTimeout(() => {
         pendingSpeakTimer = null;
         try {
           const utterance = new SpeechSynthesisUtterance(text);
-          const voice = selectNaturalVoice(lang);
+          const voice = skipCustomVoice ? null : selectNaturalVoice(lang);
           if (voice) {
             utterance.voice = voice;
             utterance.lang = voice.lang;
@@ -130,12 +167,19 @@ function speakWithBrowserVoice(text: string, lang: AppLang, rate?: number): void
           }
           utterance.rate = rate ?? 0.96;
           utterance.pitch = 1.02;
+          utterance.volume = 1.0;
           activeUtterance = utterance;
           utterance.onend = () => {
             if (activeUtterance === utterance) activeUtterance = null;
           };
           utterance.onerror = () => {
             if (activeUtterance === utterance) activeUtterance = null;
+            // If an Online/Natural voice failed (e.g. offline), retry with OS default voice
+            if (!skipCustomVoice && voice) {
+              speakWithBrowserVoice(text, lang, rate, true);
+            } else {
+              playFallbackCue();
+            }
           };
           window.speechSynthesis.speak(utterance);
         } catch {
