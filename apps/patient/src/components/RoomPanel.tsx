@@ -283,8 +283,24 @@ export const RoomPanel: React.FC<RoomPanelProps> = ({
         </label>
       </div>
 
-      <div className="tech-mono" style={{ marginTop: 12, fontSize: 12, opacity: 0.9 }}>
-        LAST_EVENT: <strong>{telemetry.lastActionReason ?? 'BOOT_SAFE_ALL_OFF'}</strong> · EYE_CONTROL: Home → Fan / Light / Auto / Silence
+      <div
+        style={{
+          marginTop: 10,
+          padding: '8px 12px',
+          borderRadius: 10,
+          background: '#f0fdfa',
+          border: '1px solid #99f6e4',
+          color: '#115e59',
+          fontSize: 13,
+          lineHeight: 1.4
+        }}
+      >
+        <strong>How to control by blinking:</strong> Double-blink to wake → select{' '}
+        <strong>Home Control</strong> → choose <strong>Fan speed</strong> (Off / Low / Med / High),{' '}
+        <strong>Light on/off</strong>, <strong>Auto rules</strong>, or <strong>Silence buzzer</strong>.
+        <span style={{ display: 'block', fontSize: 11, opacity: 0.85, marginTop: 2 }}>
+          Last event: <strong>{telemetry.lastActionReason ?? 'BOOT_SAFE_ALL_OFF'}</strong>
+        </span>
       </div>
     </section>
   );

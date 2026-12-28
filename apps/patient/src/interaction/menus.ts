@@ -48,7 +48,7 @@ export const MENUS: Record<MenuId, MenuItem[]> = {
     { id: 'yes_no', label: 'Yes / No', spokenLabel: 'Yes or No', icon: 'message', kind: 'submenu', nextMenu: 'yes_no' },
     { id: 'needs', label: 'Needs', spokenLabel: 'Needs', icon: 'heart', kind: 'submenu', nextMenu: 'needs' },
     { id: 'pain', label: 'Pain', spokenLabel: 'Pain', icon: 'activity', kind: 'submenu', nextMenu: 'pain_location' },
-    { id: 'home', label: 'Home', spokenLabel: 'Home control', icon: 'home', kind: 'submenu', nextMenu: 'home' },
+    { id: 'home', label: 'Home Control', spokenLabel: 'Home control', icon: 'home', kind: 'submenu', nextMenu: 'home' },
     { id: 'rest', label: 'Rest', spokenLabel: 'Rest', icon: 'moon', kind: 'rest' }
   ],
   yes_no: [
