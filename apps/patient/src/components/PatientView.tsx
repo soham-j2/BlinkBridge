@@ -14,6 +14,14 @@ import {
 import { timings, type RoomCommand, type RoomTelemetry } from '@blinkbridge/shared';
 import type { PatientMachineContext } from '../interaction/patientMachine';
 import { getMenuItems } from '../interaction/menus';
+import {
+  getLocalizedGuidance,
+  getLocalizedMenuText,
+  getSavedLang,
+  LANG_LABELS,
+  saveLang,
+  type AppLang
+} from '../interaction/i18n';
 import { getScreenGuidance } from '../interaction/screenGuidance';
 import { speakText } from '../interaction/speech';
 import { getDemoSessionId } from '../network/usePatientSocket';
@@ -67,6 +75,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
   onSetSimulatedClosed
 }) => {
   const [mode, setMode] = useState<PatientDisplayMode>('pictures_voice');
+  const [lang, setLang] = useState<AppLang>(() => getSavedLang());
   const [muted, setMuted] = useState(false);
   const [showRoomPanel, setShowRoomPanel] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -85,6 +94,12 @@ export const PatientView: React.FC<PatientViewProps> = ({
     requestStatus: context.activeRequest?.status,
     nurseReply: context.nurseReply
   });
+  const localizedGuidanceText = guidance
+    ? getLocalizedGuidance(lang, stateName, context.careMode, context.activeRequest?.status, guidance.text)
+    : '';
+  const localizedHighlighted = highlightedItem
+    ? getLocalizedMenuText(highlightedItem.id, lang, highlightedItem.label, highlightedItem.spokenLabel)
+    : null;
 
   // Speak screen guidance once per state/requestId+status; in SCANNING, speak only when the
   // highlighted card actually changes so audio always matches what is on screen.
@@ -102,25 +117,27 @@ export const PatientView: React.FC<PatientViewProps> = ({
     const reqId = context.activeRequest?.requestId ?? '';
     const spokenText =
       stateName === 'CONFIRM' && context.pendingRequest
-        ? `Send ${context.pendingRequest.spokenSummary}? ${guidance.text}`
-        : guidance.text;
+        ? lang === 'en'
+          ? `Send ${context.pendingRequest.spokenSummary}? ${localizedGuidanceText}`
+          : localizedGuidanceText
+        : localizedGuidanceText;
 
-    const dedupKey = `${reqId}:${guidance.key}:${spokenText}`;
+    const dedupKey = `${lang}:${reqId}:${guidance.key}:${spokenText}`;
     if (lastSpokenGuidanceRef.current !== dedupKey) {
       lastSpokenGuidanceRef.current = dedupKey;
-      speakText(spokenText, { muted });
+      speakText(spokenText, { muted, lang });
     }
-  }, [stateName, guidance?.key, guidance?.text, context.pendingRequest, context.activeRequest?.requestId, muted]);
+  }, [stateName, guidance?.key, localizedGuidanceText, context.pendingRequest, context.activeRequest?.requestId, muted, lang]);
 
   // Speak highlighted item only when menuId or highlightedIndex changes during SCANNING
   useEffect(() => {
-    if (stateName !== 'SCANNING' || !highlightedItem) return;
-    const scanKey = `${context.menuId}:${context.highlightedIndex}`;
+    if (stateName !== 'SCANNING' || !highlightedItem || !localizedHighlighted) return;
+    const scanKey = `${lang}:${context.menuId}:${context.highlightedIndex}`;
     if (lastSpokenScanKeyRef.current !== scanKey) {
       lastSpokenScanKeyRef.current = scanKey;
-      speakText(highlightedItem.spokenLabel, { muted });
+      speakText(localizedHighlighted.spoken, { muted, lang });
     }
-  }, [stateName, context.menuId, context.highlightedIndex, highlightedItem, muted]);
+  }, [stateName, context.menuId, context.highlightedIndex, highlightedItem, localizedHighlighted, muted, lang]);
 
   const isResting = stateName === 'RESTING';
   const showRoomInPatient =
@@ -135,7 +152,12 @@ export const PatientView: React.FC<PatientViewProps> = ({
         {/* Top Row: Brand + Mode on left, Judge/Staff navigation on right */}
         <div className="patient-header-row">
           <div className="status-items">
-            <div className="patient-brand-lockup">
+            <button
+              type="button"
+              className="patient-brand-lockup"
+              onClick={onGoSetup}
+              title="Back to Home / Setup"
+            >
               <span className="patient-brand-badge">
                 <img
                   src={`${import.meta.env.BASE_URL}logo-mark.png`}
@@ -144,7 +166,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
                 />
               </span>
               <span className="patient-brand-name">BlinkBridge</span>
-            </div>
+            </button>
 
             <span className="status-chip neutral">
               Mode: {context.careMode === 'home' ? 'Home' : 'Hospital'}
@@ -215,6 +237,23 @@ export const PatientView: React.FC<PatientViewProps> = ({
 
           <div className="status-controls">
             <select
+              aria-label="Language"
+              className="patient-staff-select compact"
+              value={lang}
+              onChange={(e) => {
+                const next = e.target.value as AppLang;
+                setLang(next);
+                saveLang(next);
+              }}
+            >
+              {(['en', 'hi', 'mr'] as AppLang[]).map((code) => (
+                <option key={code} value={code}>
+                  {LANG_LABELS[code]}
+                </option>
+              ))}
+            </select>
+
+            <select
               aria-label="Display mode"
               className="patient-staff-select compact"
               value={mode}
@@ -273,10 +312,14 @@ export const PatientView: React.FC<PatientViewProps> = ({
             role="status"
             aria-live="polite"
           >
-            <div>{guidance.text}</div>
+            <div>{localizedGuidanceText}</div>
             {stateName !== 'RESTING' && stateName !== 'HELP_COUNTDOWN' && stateName !== 'TUTORIAL' && (
               <div style={{ fontSize: 18, fontWeight: 400, opacity: 0.85, marginTop: 6, color: 'var(--patient-text)' }}>
-                To rest anytime: blink 3 times fast
+                {lang === 'hi'
+                  ? 'कभी भी आराम के लिए: 3 बार तेज़ पलक झपकाएँ'
+                  : lang === 'mr'
+                    ? 'कधीही विश्रांतीसाठी: ३ वेळा पटकन डोळे मिचकावा'
+                    : 'To rest anytime: blink 3 times fast'}
               </div>
             )}
           </div>
@@ -316,13 +359,14 @@ export const PatientView: React.FC<PatientViewProps> = ({
                 {items.map((item, idx) => {
                   const isHighlighted = idx === context.highlightedIndex;
                   const isHelp = item.kind === 'help';
+                  const loc = getLocalizedMenuText(item.id, lang, item.label, item.spokenLabel);
                   return (
                     <div
                       key={item.id}
                       className={`patient-tile ${isHighlighted ? 'highlighted' : ''} ${isHelp ? 'urgent-tile' : ''}`}
                     >
                       <MenuIcon name={item.icon} size={52} />
-                      <div className="patient-tile-label">{item.label}</div>
+                      <div className="patient-tile-label">{loc.label}</div>
                       <div className="dwell-bar-track">
                         <div
                           className="dwell-bar-fill"
@@ -335,11 +379,11 @@ export const PatientView: React.FC<PatientViewProps> = ({
               </div>
             )}
 
-            {mode === 'large_card' && highlightedItem && (
+            {mode === 'large_card' && highlightedItem && localizedHighlighted && (
               <div className="patient-single-card">
                 <MenuIcon name={highlightedItem.icon} size={96} />
                 <div style={{ fontSize: 52, fontWeight: 700, marginTop: 18 }}>
-                  {highlightedItem.label}
+                  {localizedHighlighted.label}
                 </div>
                 <div className="dwell-bar-track" style={{ width: '80%', marginTop: 24 }}>
                   <div className="dwell-bar-fill" style={{ width: `${dwellProgressPct}%` }} />
@@ -347,11 +391,11 @@ export const PatientView: React.FC<PatientViewProps> = ({
               </div>
             )}
 
-            {mode === 'audio_first' && highlightedItem && (
+            {mode === 'audio_first' && highlightedItem && localizedHighlighted && (
               <div className="patient-center-card">
                 <Volume2 size={64} style={{ color: 'var(--patient-highlight)' }} />
                 <div style={{ fontSize: 44, fontWeight: 700, marginTop: 16 }}>
-                  {highlightedItem.spokenLabel}
+                  {localizedHighlighted.spoken}
                 </div>
                 <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
                   Close eyes until the beep to select

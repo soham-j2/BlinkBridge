@@ -59,7 +59,12 @@ export const SetupView: React.FC<SetupViewProps> = ({
   return (
     <div className="setup-shell">
       <header className="setup-header">
-        <div className="brand-row">
+        <a
+          href={`${import.meta.env.BASE_URL}?session=${encodeURIComponent(getDemoSessionId())}`}
+          className="brand-row"
+          style={{ textDecoration: 'none', color: 'inherit' }}
+          title="BlinkBridge Home"
+        >
           <img
             src={`${import.meta.env.BASE_URL}logo-mark.png`}
             alt="BlinkBridge"
@@ -71,7 +76,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
               Local offline vision worker, blink meter &amp; mode selection
             </div>
           </div>
-        </div>
+        </a>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="pill pill-neutral">

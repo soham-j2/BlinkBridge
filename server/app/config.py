@@ -17,4 +17,6 @@ TIMINGS = load_timings()
 STAFF_PIN = os.environ.get("BLINKBRIDGE_STAFF_PIN", "2468")
 DEMO_MODE = os.environ.get("BLINKBRIDGE_DEMO_MODE", "true").lower() == "true"
 DB_PATH = Path(os.environ.get("BLINKBRIDGE_DB_PATH", str(DEFAULT_DB_PATH)))
+ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+ELEVENLABS_VOICE_ID = os.environ.get("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM").strip()
 

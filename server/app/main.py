@@ -6,11 +6,12 @@ from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+import httpx
+from pydantic import BaseModel, ValidationError
 
-from .config import DB_PATH, DEMO_MODE, ROOT_DIR, STAFF_PIN, TIMINGS
+from .config import DB_PATH, DEMO_MODE, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ROOT_DIR, STAFF_PIN, TIMINGS
 from .db import Database
 from .models import (
     CalibrationBody,
@@ -184,7 +185,36 @@ def create_app(db_path=DB_PATH, timings: dict[str, Any] = TIMINGS) -> FastAPI:
         return {
             "demoMode": DEMO_MODE,
             "demoPin": STAFF_PIN if DEMO_MODE else None,
+            "elevenLabsConfigured": bool(ELEVENLABS_API_KEY),
         }
+
+    class TtsBody(BaseModel):
+        text: str
+        lang: str = "en"
+
+    @app.post("/api/tts")
+    async def synthesize_tts(body: TtsBody) -> Response:
+        if not ELEVENLABS_API_KEY or not body.text.strip():
+            return Response(status_code=204)
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}"
+        headers = {
+            "xi-api-key": ELEVENLABS_API_KEY,
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+        }
+        payload = {
+            "text": body.text.strip()[:500],
+            "model_id": "eleven_multilingual_v2",
+            "voice_settings": {"stability": 0.55, "similarity_boost": 0.78},
+        }
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code != 200:
+                return Response(status_code=204)
+            return Response(content=resp.content, media_type="audio/mpeg")
+        except Exception:
+            return Response(status_code=204)
 
     @app.get("/api/requests")
     def get_requests(

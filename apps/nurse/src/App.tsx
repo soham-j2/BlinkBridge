@@ -316,7 +316,12 @@ export function App() {
   return (
     <div className="nurse-shell">
       <header className="nurse-header">
-        <div className="brand-row">
+        <a
+          href={`/patient/?session=${encodeURIComponent(sessionId)}`}
+          className="brand-row"
+          style={{ textDecoration: 'none', color: 'inherit' }}
+          title="Back to BlinkBridge Home"
+        >
           <img
             src="./logo-mark.png"
             alt="BlinkBridge"
@@ -332,7 +337,7 @@ export function App() {
                 : 'Priority-sorted patient queue & bed health'}
             </div>
           </div>
-        </div>
+        </a>
 
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="pill" style={{ background: '#f4f4f5', color: '#18181b' }}>
