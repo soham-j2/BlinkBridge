@@ -4,9 +4,9 @@ from pathlib import Path
 import time
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -366,68 +366,15 @@ def create_app(db_path=DB_PATH, timings: dict[str, Any] = TIMINGS) -> FastAPI:
     async def ws_nurse(ws: WebSocket, session: str = "default") -> None:
         await handle_console_ws(ws, "hospital", session=session)
 
-    # Single-origin Start Page & built frontend serving
+    # Single-origin Setup/Patient entry & built frontend serving
     patient_dist = ROOT_DIR / "apps" / "patient" / "dist"
     nurse_dist = ROOT_DIR / "apps" / "nurse" / "dist"
 
-    @app.get("/", response_class=HTMLResponse)
-    def start_page() -> str:
-        return """<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BlinkBridge — Judge Demo</title>
-  <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #fafafa; color: #18181b; }
-    .wrap { max-width: 820px; margin: 40px auto; padding: 24px; }
-    .card { background: #fff; border: 1px solid #e4e4e7; border-radius: 18px; padding: 32px; box-shadow: 0 2px 8px rgba(24,24,27,0.04); }
-    .logo { height: 68px; width: auto; display: block; margin-bottom: 16px; }
-    h1 { margin: 0 0 8px; font-size: 26px; }
-    .sub { color: #52525b; margin-bottom: 20px; }
-    .steps { background: #f4f4f5; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; }
-    .steps li { margin: 8px 0; font-size: 16px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-    .btn { display: inline-block; padding: 14px 22px; border-radius: 999px; font-weight: 700; text-decoration: none; font-size: 16px; }
-    .btn-primary { background: #18181b; color: #fff; }
-    .btn-secondary { background: #3f3f46; color: #fff; }
-    .btn-home { background: #0d9488; color: #fff; }
-    .session { margin-top: 16px; font-size: 13px; color: #52525b; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="card">
-      <img class="logo" src="/patient/logo.png" alt="BlinkBridge" />
-      <h1>Assistive Blink Communication</h1>
-      <div class="sub">Demo prototype (not a medical device). Each visitor gets an isolated demo session.</div>
-      <ol class="steps">
-        <li>Open <strong>Nurse console</strong> (Hospital) or <strong>Family console</strong> (Home) in a second tab.</li>
-        <li>Click <strong>Try as Patient</strong>, allow camera (or click <em>Use Simulated Input</em>), and run Calibration.</li>
-        <li>Blink twice (longer blinks) to wake, select a request, and watch it arrive live on the matching console.</li>
-      </ol>
-      <div class="actions">
-        <a id="btn-patient" class="btn btn-primary" href="/patient/">Try as Patient</a>
-        <a id="btn-nurse" class="btn btn-secondary" href="/nurse/" target="_blank">Open Nurse console</a>
-        <a id="btn-family" class="btn btn-home" href="/family/?mode=family" target="_blank">Open Family console</a>
-      </div>
-      <div class="session">Your isolated demo session: <code id="sid"></code></div>
-    </div>
-  </div>
-  <script>
-    const key = 'blinkbridge.demo.session';
-    let sid = localStorage.getItem(key);
-    if (!sid) {
-      sid = (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
-      localStorage.setItem(key, sid);
-    }
-    document.getElementById('sid').textContent = sid;
-    document.getElementById('btn-patient').href = '/patient/?session=' + encodeURIComponent(sid);
-    document.getElementById('btn-nurse').href = '/nurse/?session=' + encodeURIComponent(sid);
-    document.getElementById('btn-family').href = '/family/?mode=family&session=' + encodeURIComponent(sid);
-  </script>
-</body>
-</html>"""
+    @app.get("/")
+    def root_redirect(request: Request) -> RedirectResponse:
+        qs = request.url.query
+        target = f"/patient/?{qs}" if qs else "/patient/"
+        return RedirectResponse(url=target, status_code=307)
 
     if patient_dist.exists():
         app.mount("/patient", StaticFiles(directory=str(patient_dist), html=True), name="patient_app")

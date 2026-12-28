@@ -241,11 +241,9 @@ def test_hospital_and_home_routing_isolation(tmp_path: Path) -> None:
 def test_demo_session_isolation_and_start_page(tmp_path: Path) -> None:
     client = make_client(tmp_path)
 
-    home_html = client.get("/")
-    assert home_html.status_code == 200
-    assert "Try as Patient" in home_html.text
-    assert "Open Nurse console" in home_html.text
-    assert "Open Family console" in home_html.text
+    home_redirect = client.get("/", follow_redirects=False)
+    assert home_redirect.status_code == 307
+    assert home_redirect.headers["location"] == "/patient/"
 
     demo_cfg = client.get("/api/demo-config")
     assert demo_cfg.status_code == 200

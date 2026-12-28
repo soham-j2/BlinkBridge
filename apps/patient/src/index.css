@@ -362,6 +362,50 @@ button {
   user-select: none;
 }
 
+.patient-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 10px;
+  margin-right: 4px;
+  border-right: 1px solid rgba(250, 250, 250, 0.16);
+}
+
+.patient-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 3px 7px;
+}
+
+.patient-brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fafafa;
+}
+
+.patient-console-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  text-decoration: none;
+  background: #0d9488;
+  color: #ffffff;
+  border: 2px solid #5eead4;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.28);
+}
+
+.patient-console-btn:hover {
+  background: #0f766e;
+}
+
 .patient-stage {
   flex: 1;
   display: flex;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
+  ExternalLink,
   Eye,
   EyeOff,
   Settings,
@@ -130,6 +131,17 @@ export const PatientView: React.FC<PatientViewProps> = ({
       {/* Fixed status strip */}
       <header className="patient-status-strip" aria-label="System status">
         <div className="status-items">
+          <div className="patient-brand-lockup">
+            <span className="patient-brand-badge">
+              <img
+                src={`${import.meta.env.BASE_URL}logo-mark.png`}
+                alt="BlinkBridge"
+                style={{ height: 22, width: 'auto', display: 'block' }}
+              />
+            </span>
+            <span className="patient-brand-name">BlinkBridge</span>
+          </div>
+
           <span className={`status-chip ${engine.faceLostWarning ? 'urgent' : engine.cameraActive || engine.simulatedMode ? 'ok' : 'warn'}`}>
             <Camera size={16} />
             {engine.simulatedMode
@@ -224,8 +236,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
           </button>
 
           <a
-            className="patient-staff-btn"
-            style={{ textDecoration: 'none' }}
+            className="patient-console-btn"
             href={
               isHome
                 ? `/family/?mode=family&session=${encodeURIComponent(getDemoSessionId())}`
@@ -235,6 +246,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
             rel="noreferrer"
           >
             {isHome ? 'Family Console' : 'Nurse Console'}
+            <ExternalLink size={15} />
           </a>
         </div>
       </header>

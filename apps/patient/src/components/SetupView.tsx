@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   Play,
@@ -150,8 +151,15 @@ export const SetupView: React.FC<SetupViewProps> = ({
               <Eye size={18} /> Open Patient Screen
             </button>
             <a
-              className="btn btn-secondary"
-              style={{ textDecoration: 'none', padding: '12px 18px' }}
+              className="btn"
+              style={{
+                textDecoration: 'none',
+                padding: '14px 22px',
+                fontSize: 16,
+                background: '#0d9488',
+                color: '#ffffff',
+                boxShadow: '0 4px 14px rgba(13, 148, 136, 0.28)'
+              }}
               href={
                 careMode === 'home'
                   ? `/family/?mode=family&session=${encodeURIComponent(getDemoSessionId())}`
@@ -161,6 +169,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
               rel="noreferrer"
             >
               {careMode === 'home' ? 'Open Family Console' : 'Open Nurse Console'}
+              <ExternalLink size={16} />
             </a>
           </div>
         </div>
