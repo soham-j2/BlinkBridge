@@ -1,0 +1,12 @@
+{
+  "name": "blinkbridge",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev:patient": "pnpm --filter @blinkbridge/patient dev",
+    "dev:nurse": "pnpm --filter @blinkbridge/nurse dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test"
+  }
+}
+

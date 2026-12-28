@@ -1,0 +1,415 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Camera,
+  Eye,
+  EyeOff,
+  Settings,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff
+} from 'lucide-react';
+import { timings, type RoomCommand, type RoomTelemetry } from '@blinkbridge/shared';
+import type { PatientMachineContext } from '../interaction/patientMachine';
+import { getMenuItems } from '../interaction/menus';
+import { getScreenGuidance } from '../interaction/screenGuidance';
+import { speakText } from '../interaction/speech';
+import { getDemoSessionId } from '../network/usePatientSocket';
+import type { BlinkEngineState } from '../vision/useBlinkEngine';
+import { MenuIcon } from './MenuIcon';
+import { RoomPanel } from './RoomPanel';
+
+export type PatientDisplayMode = 'pictures_voice' | 'large_card' | 'audio_first';
+
+interface PatientViewProps {
+  stateName: string;
+  context: PatientMachineContext;
+  engine: BlinkEngineState;
+  serverConnected: boolean;
+  showCameraPreview: boolean;
+  onToggleCameraPreview: () => void;
+  roomTelemetry: RoomTelemetry;
+  onRoomCommand: (cmd: RoomCommand, value?: boolean | number) => void;
+  onRoomSensors: (tempC: number, lightPct: number) => void;
+  onRoomDisconnect: (disconnected: boolean) => void;
+  dwellProgressPct: number;
+  confirmRemainingSec: number;
+  helpCountdownSec: number;
+  onGoSetup: () => void;
+  onGoCalibrate: () => void;
+  onOpenGuide: () => void;
+  onRestartScanning: () => void;
+  onTriggerHelp: () => void;
+  onSetSimulatedClosed: (closed: boolean) => void;
+}
+
+export const PatientView: React.FC<PatientViewProps> = ({
+  stateName,
+  context,
+  engine,
+  serverConnected,
+  showCameraPreview,
+  onToggleCameraPreview,
+  roomTelemetry,
+  onRoomCommand,
+  onRoomSensors,
+  onRoomDisconnect,
+  dwellProgressPct,
+  confirmRemainingSec,
+  helpCountdownSec,
+  onGoSetup,
+  onGoCalibrate,
+  onOpenGuide,
+  onRestartScanning,
+  onTriggerHelp,
+  onSetSimulatedClosed
+}) => {
+  const [mode, setMode] = useState<PatientDisplayMode>('pictures_voice');
+  const [muted, setMuted] = useState(false);
+  const [showRoomPanel, setShowRoomPanel] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+      : false
+  );
+
+  const items = getMenuItems(context.menuId, context.careMode);
+  const highlightedItem = items[context.highlightedIndex] ?? items[0];
+  const isHome = context.careMode === 'home';
+
+  const guidance = getScreenGuidance({
+    stateName,
+    careMode: context.careMode,
+    requestStatus: context.activeRequest?.status,
+    nurseReply: context.nurseReply
+  });
+
+  // Speak screen guidance once per state/requestId+status; in SCANNING, speak only when the
+  // highlighted card actually changes so audio always matches what is on screen.
+  const lastSpokenGuidanceRef = React.useRef<string | null>(null);
+  const lastSpokenScanKeyRef = React.useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!guidance || stateName === 'SCANNING') {
+      if (stateName !== 'SCANNING') {
+        lastSpokenGuidanceRef.current = null;
+        lastSpokenScanKeyRef.current = null;
+      }
+      return;
+    }
+    const reqId = context.activeRequest?.requestId ?? '';
+    const spokenText =
+      stateName === 'CONFIRM' && context.pendingRequest
+        ? `Send ${context.pendingRequest.spokenSummary}? ${guidance.text}`
+        : guidance.text;
+
+    const dedupKey = `${reqId}:${guidance.key}:${spokenText}`;
+    if (lastSpokenGuidanceRef.current !== dedupKey) {
+      lastSpokenGuidanceRef.current = dedupKey;
+      speakText(spokenText, { muted });
+    }
+  }, [stateName, guidance?.key, guidance?.text, context.pendingRequest, context.activeRequest?.requestId, muted]);
+
+  // Speak highlighted item only when menuId or highlightedIndex changes during SCANNING
+  useEffect(() => {
+    if (stateName !== 'SCANNING' || !highlightedItem) return;
+    const scanKey = `${context.menuId}:${context.highlightedIndex}`;
+    if (lastSpokenScanKeyRef.current !== scanKey) {
+      lastSpokenScanKeyRef.current = scanKey;
+      speakText(highlightedItem.spokenLabel, { muted });
+    }
+  }, [stateName, context.menuId, context.highlightedIndex, highlightedItem, muted]);
+
+  const isResting = stateName === 'RESTING';
+
+  return (
+    <div
+      className={`patient-shell ${isResting ? 'resting' : 'active'} ${reducedMotion ? 'reduced-motion' : ''}`}
+    >
+      {/* Fixed status strip */}
+      <header className="patient-status-strip" aria-label="System status">
+        <div className="status-items">
+          <span className={`status-chip ${engine.faceLostWarning ? 'urgent' : engine.cameraActive || engine.simulatedMode ? 'ok' : 'warn'}`}>
+            <Camera size={16} />
+            {engine.simulatedMode
+              ? 'Camera: SIMULATED'
+              : engine.faceLostWarning
+                ? 'Camera: Face lost (>3s)'
+                : engine.cameraActive
+                  ? 'Camera: OK'
+                  : 'Camera: Off'}
+          </span>
+
+          <span className={`status-chip ${serverConnected ? 'ok' : 'urgent'}`}>
+            {serverConnected ? <Wifi size={16} /> : <WifiOff size={16} />}
+            {serverConnected ? 'Server: Connected' : 'Server: Offline'}
+          </span>
+
+          <span className="status-chip neutral">
+            Mode: {context.careMode === 'home' ? 'Home' : 'Hospital'}
+          </span>
+
+          <span className="status-chip neutral">
+            Request: {context.activeRequest ? context.activeRequest.status : 'None'}
+          </span>
+        </div>
+
+        <div className="status-controls">
+          {engine.simulatedMode && (
+            <button
+              className="patient-staff-btn sim"
+              onMouseDown={() => onSetSimulatedClosed(true)}
+              onMouseUp={() => onSetSimulatedClosed(false)}
+              onMouseLeave={() => onSetSimulatedClosed(false)}
+              onTouchStart={() => onSetSimulatedClosed(true)}
+              onTouchEnd={() => onSetSimulatedClosed(false)}
+            >
+              <Eye size={16} /> Hold Blink (SIMULATED)
+            </button>
+          )}
+
+          <select
+            aria-label="Display mode"
+            className="patient-staff-select"
+            value={mode}
+            onChange={(e) => setMode(e.target.value as PatientDisplayMode)}
+          >
+            <option value="pictures_voice">Pictures + Voice</option>
+            <option value="large_card">Large Single Card</option>
+            <option value="audio_first">Audio-First</option>
+          </select>
+
+          <button
+            className="patient-staff-btn"
+            onClick={() => setMuted((m) => !m)}
+            aria-label={muted ? 'Unmute voice' : 'Mute voice'}
+          >
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
+
+          <button
+            className="patient-staff-btn"
+            onClick={() => setReducedMotion((r) => !r)}
+            title="Toggle reduced motion"
+          >
+            {reducedMotion ? 'Motion: Off' : 'Motion: On'}
+          </button>
+
+          <button
+            className="patient-staff-btn"
+            onClick={onToggleCameraPreview}
+            title="Caregiver: Show or hide corner camera footage"
+          >
+            {showCameraPreview ? <Eye size={16} /> : <EyeOff size={16} />}
+            {showCameraPreview ? 'Hide Camera' : 'Show Camera'}
+          </button>
+
+          {isHome && (
+            <button
+              className="patient-staff-btn"
+              onClick={() => setShowRoomPanel((v) => !v)}
+              title="Show or hide SIMULATED Room IoT Panel"
+            >
+              {showRoomPanel ? 'Room: On' : 'Room: Off'}
+            </button>
+          )}
+
+          <button className="patient-staff-btn" onClick={onOpenGuide}>
+            How It Works
+          </button>
+
+          <button className="patient-staff-btn" onClick={onGoSetup}>
+            <Settings size={16} /> Setup
+          </button>
+
+          <a
+            className="patient-staff-btn"
+            style={{ textDecoration: 'none' }}
+            href={
+              isHome
+                ? `/family/?mode=family&session=${encodeURIComponent(getDemoSessionId())}`
+                : `/nurse/?session=${encodeURIComponent(getDemoSessionId())}`
+            }
+            target="_blank"
+            rel="noreferrer"
+          >
+            {isHome ? 'Family Console' : 'Nurse Console'}
+          </a>
+        </div>
+      </header>
+
+      {/* Main Patient Stage */}
+      <main className="patient-stage" style={{ flexDirection: 'column', gap: 18 }}>
+        {guidance && (
+          <div
+            className="patient-guidance-banner"
+            role="status"
+            aria-live="polite"
+          >
+            <div>{guidance.text}</div>
+            {stateName !== 'RESTING' && stateName !== 'HELP_COUNTDOWN' && stateName !== 'TUTORIAL' && (
+              <div style={{ fontSize: 18, fontWeight: 400, opacity: 0.85, marginTop: 6, color: 'var(--patient-text)' }}>
+                To rest anytime: blink 3 times fast
+              </div>
+            )}
+          </div>
+        )}
+
+        {stateName === 'RESTING' && (
+          <div className="patient-resting-box">
+            <div className="resting-title">Blink 2 times to start</div>
+            <div className="resting-sub">
+              Close your eyes until the soft beep, open, and repeat once.
+            </div>
+            <button className="patient-staff-btn" style={{ marginTop: 28 }} onClick={onRestartScanning}>
+              Staff: Wake Manually
+            </button>
+          </div>
+        )}
+
+        {stateName === 'SCANNING' && (
+          <div style={{ width: '100%', maxWidth: 1120 }}>
+            <div className="scanning-header">
+              <span>
+                {context.menuId === 'pain_severity' && context.selectedPainLocation
+                  ? `Pain (${context.selectedPainLocation}) — How bad?`
+                  : context.menuId === 'root'
+                    ? 'Choose an option'
+                    : context.menuId.replace('_', ' ').toUpperCase()}
+              </span>
+              {context.isPaused && (
+                <span className="paused-pill">
+                  Eyes closed — holding selection ({Math.round(engine.closureElapsedMs)} ms / {timings.blink.beepAtMs} ms)
+                </span>
+              )}
+            </div>
+
+            {mode === 'pictures_voice' && (
+              <div className="patient-tile-grid">
+                {items.map((item, idx) => {
+                  const isHighlighted = idx === context.highlightedIndex;
+                  const isHelp = item.kind === 'help';
+                  return (
+                    <div
+                      key={item.id}
+                      className={`patient-tile ${isHighlighted ? 'highlighted' : ''} ${isHelp ? 'urgent-tile' : ''}`}
+                    >
+                      <MenuIcon name={item.icon} size={52} />
+                      <div className="patient-tile-label">{item.label}</div>
+                      <div className="dwell-bar-track">
+                        <div
+                          className="dwell-bar-fill"
+                          style={{ width: `${isHighlighted ? dwellProgressPct : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {mode === 'large_card' && highlightedItem && (
+              <div className="patient-single-card">
+                <MenuIcon name={highlightedItem.icon} size={96} />
+                <div style={{ fontSize: 52, fontWeight: 700, marginTop: 18 }}>
+                  {highlightedItem.label}
+                </div>
+                <div className="dwell-bar-track" style={{ width: '80%', marginTop: 24 }}>
+                  <div className="dwell-bar-fill" style={{ width: `${dwellProgressPct}%` }} />
+                </div>
+              </div>
+            )}
+
+            {mode === 'audio_first' && highlightedItem && (
+              <div className="patient-center-card">
+                <Volume2 size={64} style={{ color: 'var(--patient-highlight)' }} />
+                <div style={{ fontSize: 44, fontWeight: 700, marginTop: 16 }}>
+                  {highlightedItem.spokenLabel}
+                </div>
+                <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
+                  Close eyes until the beep to select
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {stateName === 'CONFIRM' && context.pendingRequest && (
+          <div className="patient-center-card">
+            <div style={{ fontSize: 42, fontWeight: 700, color: 'var(--patient-highlight)' }}>
+              Send {context.pendingRequest.displaySummary}?
+            </div>
+            <div style={{ fontSize: 28, marginTop: 18 }}>
+              Close eyes until beep = <strong>YES</strong>
+            </div>
+            <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
+              No blink within {confirmRemainingSec} s = Cancel
+            </div>
+          </div>
+        )}
+
+        {stateName === 'HELP_COUNTDOWN' && (
+          <div className="patient-center-card urgent-border">
+            <AlertTriangle size={68} style={{ color: 'var(--patient-urgent)' }} />
+            <div style={{ fontSize: 44, fontWeight: 700, marginTop: 14 }}>
+              Sending HELP in {helpCountdownSec} s
+            </div>
+            <div style={{ fontSize: 26, marginTop: 14 }}>
+              Close eyes until beep to CANCEL
+            </div>
+          </div>
+        )}
+
+        {stateName === 'TRACKING' && context.activeRequest && (
+          <div className={`patient-center-card ${context.activeRequest.status === 'NOT_DELIVERED' ? 'urgent-border' : ''}`}>
+            <div
+              className="tracking-status-badge"
+              style={
+                context.activeRequest.status === 'NOT_DELIVERED'
+                  ? { background: 'var(--patient-urgent)', color: '#ffffff' }
+                  : context.activeRequest.status === 'COMING' || context.activeRequest.status === 'DONE'
+                    ? { background: 'var(--patient-success)', color: '#0b1b26' }
+                    : undefined
+              }
+            >
+              {context.activeRequest.status === 'NOT_DELIVERED'
+                ? 'NOT DELIVERED'
+                : context.activeRequest.status}
+            </div>
+            <div style={{ fontSize: 38, fontWeight: 700, marginTop: 16 }}>
+              {context.pendingRequest?.displaySummary ?? context.activeRequest.detail}
+            </div>
+            <div style={{ fontSize: 22, opacity: 0.9, marginTop: 12 }}>
+              {context.activeRequest.status === 'NOT_DELIVERED'
+                ? `Not delivered to ${isHome ? 'family' : 'nurse'} console — retrying automatically with same ID.`
+                : context.nurseReply
+                  ? `${isHome ? 'Family' : 'Nurse'} reply: ${context.nurseReply}`
+                  : serverConnected
+                    ? `Waiting for ${isHome ? 'family' : 'nurse'} acknowledgement…`
+                    : 'Server offline — retrying automatically.'}
+            </div>
+            <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
+              <button className="patient-urgent-btn" onClick={onTriggerHelp}>
+                <AlertTriangle size={24} /> HELP
+              </button>
+              <button className="patient-staff-btn" onClick={onRestartScanning}>
+                Double blink to open menu / call Help
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isHome && (showRoomPanel || context.menuId === 'home' || context.menuId === 'fan_speed') && (
+          <RoomPanel
+            telemetry={roomTelemetry}
+            onCommand={onRoomCommand}
+            onChangeSensors={onRoomSensors}
+            onToggleDisconnect={onRoomDisconnect}
+          />
+        )}
+      </main>
+    </div>
+  );
+};
+

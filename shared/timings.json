@@ -1,0 +1,50 @@
+{
+  "vision": {
+    "targetFps": 20,
+    "medianFilterWindow": 3,
+    "faceLostWarningMs": 3000,
+    "maxHeadYawDeg": 35,
+    "maxHeadPitchDeg": 32
+  },
+  "calibration": {
+    "openSampleMs": 2500,
+    "closedSampleMs": 2500,
+    "minSeparation": 0.2,
+    "closeThresholdRatio": 0.6,
+    "reopenThresholdRatio": 0.4
+  },
+  "blink": {
+    "naturalMaxMs": 700,
+    "longMinMs": 700,
+    "longMaxMs": 3000,
+    "restMinMs": 3000,
+    "restMaxMs": 5000,
+    "veryLongMinMs": 5000,
+    "doubleLongMaxGapMs": 2000,
+    "tripleQuickMaxGapMs": 1100,
+    "beepAtMs": 700,
+    "restBeepAtMs": 3000
+  },
+  "stateMachine": {
+    "scanDwellMs": 2500,
+    "maxIdleRounds": 2,
+    "confirmTimeoutMs": 6000,
+    "helpCountdownMs": 5000,
+    "tutorialMaxFailures": 3
+  },
+  "network": {
+    "ackTimeoutMs": 5000,
+    "heartbeatIntervalMs": 3000,
+    "offlineThresholdMs": 10000,
+    "escalationNormalMs": 60000,
+    "escalationPriority1Ms": 20000
+  },
+  "homeAutomation": {
+    "tempHighC": 30,
+    "tempLowC": 27,
+    "tempHoldMs": 120000,
+    "manualOverrideMs": 1800000,
+    "commandAckTimeoutMs": 4000
+  }
+}
+
