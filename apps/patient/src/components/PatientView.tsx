@@ -68,7 +68,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
 }) => {
   const [mode, setMode] = useState<PatientDisplayMode>('pictures_voice');
   const [muted, setMuted] = useState(false);
-  const [showRoomPanel, setShowRoomPanel] = useState(false);
+  const [showRoomPanel, setShowRoomPanel] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
