@@ -14,6 +14,7 @@ let activeAudio: HTMLAudioElement | null = null;
 let elevenLabsAvailable = false;
 let configChecked = false;
 const ttsCache = new Map<string, string>();
+let speakSeq = 0;
 
 const LANG_BCP47: Record<AppLang, string> = {
   en: 'en-IN',
@@ -22,7 +23,7 @@ const LANG_BCP47: Record<AppLang, string> = {
 };
 
 if (typeof window !== 'undefined') {
-  // Pre-warm voice list & check whether server-side ElevenLabs is configured
+  // Pre-warm voice list & check whether server-side neural TTS / ElevenLabs is available
   if ('speechSynthesis' in window) {
     try {
       window.speechSynthesis.getVoices();
@@ -35,7 +36,7 @@ if (typeof window !== 'undefined') {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         configChecked = true;
-        elevenLabsAvailable = Boolean(data?.elevenLabsConfigured);
+        elevenLabsAvailable = Boolean(data?.neuralTts || data?.elevenLabsConfigured);
       })
       .catch(() => {
         configChecked = true;
@@ -79,7 +80,7 @@ function selectNaturalVoice(lang: AppLang): SpeechSynthesisVoice | null {
   return [...matching].sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
-async function tryElevenLabs(text: string, lang: AppLang): Promise<boolean> {
+async function tryElevenLabs(text: string, lang: AppLang, seq: number): Promise<boolean> {
   if (!elevenLabsAvailable || typeof fetch === 'undefined') return false;
   const cacheKey = `${lang}:${text}`;
   try {
@@ -91,16 +92,23 @@ async function tryElevenLabs(text: string, lang: AppLang): Promise<boolean> {
         body: JSON.stringify({ text, lang })
       });
       if (resp.status === 204 || !resp.ok) {
-        if (resp.status === 204) elevenLabsAvailable = false;
         return false;
       }
       const blob = await resp.blob();
       objectUrl = URL.createObjectURL(blob);
       ttsCache.set(cacheKey, objectUrl);
     }
+    if (seq !== speakSeq) return true;
     if (activeAudio) {
       activeAudio.pause();
       activeAudio = null;
+    }
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
     }
     const audio = new Audio(objectUrl);
     activeAudio = audio;
@@ -120,6 +128,7 @@ export function speakText(
 ): void {
   if (options?.muted || typeof window === 'undefined' || !text.trim()) return;
   const lang: AppLang = options?.lang ?? 'en';
+  const seq = ++speakSeq;
 
   if (pendingSpeakTimer !== null) {
     window.clearTimeout(pendingSpeakTimer);
@@ -131,8 +140,8 @@ export function speakText(
   }
 
   if (configChecked && elevenLabsAvailable) {
-    void tryElevenLabs(text, lang).then((played) => {
-      if (!played) {
+    void tryElevenLabs(text, lang, seq).then((played) => {
+      if (!played && seq === speakSeq) {
         speakWithBrowserVoice(text, lang, options?.rate);
       }
     });

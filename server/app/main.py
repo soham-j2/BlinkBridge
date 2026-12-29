@@ -187,35 +187,72 @@ def create_app(db_path=DB_PATH, timings: dict[str, Any] = TIMINGS) -> FastAPI:
             "demoMode": DEMO_MODE,
             "demoPin": STAFF_PIN if DEMO_MODE else None,
             "elevenLabsConfigured": bool(ELEVENLABS_API_KEY),
+            "neuralTts": True,
         }
 
     class TtsBody(BaseModel):
         text: str
         lang: str = "en"
 
+    tts_cache: dict[tuple[str, str], bytes] = {}
+    neural_voices: dict[str, str] = {
+        "en": "en-IN-NeerjaNeural",
+        "hi": "hi-IN-SwaraNeural",
+        "mr": "mr-IN-AarohiNeural",
+    }
+
     @app.post("/api/tts")
     async def synthesize_tts(body: TtsBody) -> Response:
-        if not ELEVENLABS_API_KEY or not body.text.strip():
+        clean_text = body.text.strip()[:500]
+        if not clean_text:
             return Response(status_code=204)
-        url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}"
-        headers = {
-            "xi-api-key": ELEVENLABS_API_KEY,
-            "Content-Type": "application/json",
-            "Accept": "audio/mpeg",
-        }
-        payload = {
-            "text": body.text.strip()[:500],
-            "model_id": "eleven_multilingual_v2",
-            "voice_settings": {"stability": 0.55, "similarity_boost": 0.78},
-        }
+
+        cache_key = (body.lang, clean_text)
+        cached = tts_cache.get(cache_key)
+        if cached:
+            return Response(content=cached, media_type="audio/mpeg")
+
+        if ELEVENLABS_API_KEY:
+            url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}"
+            headers = {
+                "xi-api-key": ELEVENLABS_API_KEY,
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+            }
+            payload = {
+                "text": clean_text,
+                "model_id": "eleven_multilingual_v2",
+                "voice_settings": {"stability": 0.55, "similarity_boost": 0.78},
+            }
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    resp = await client.post(url, headers=headers, json=payload)
+                if resp.status_code == 200 and resp.content:
+                    tts_cache[cache_key] = resp.content
+                    return Response(content=resp.content, media_type="audio/mpeg")
+            except Exception:
+                pass
+
+        # Built-in Neural TTS (Microsoft Edge Neural voices for English, Hindi, Marathi)
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(url, headers=headers, json=payload)
-            if resp.status_code != 200:
-                return Response(status_code=204)
-            return Response(content=resp.content, media_type="audio/mpeg")
+            import edge_tts
+
+            voice = neural_voices.get(body.lang, neural_voices["en"])
+            communicate = edge_tts.Communicate(clean_text, voice)
+            chunks: list[bytes] = []
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio" and chunk.get("data"):
+                    chunks.append(chunk["data"])
+            audio_bytes = b"".join(chunks)
+            if audio_bytes:
+                if len(tts_cache) > 256:
+                    tts_cache.clear()
+                tts_cache[cache_key] = audio_bytes
+                return Response(content=audio_bytes, media_type="audio/mpeg")
         except Exception:
-            return Response(status_code=204)
+            pass
+
+        return Response(status_code=204)
 
     @app.get("/api/requests")
     def get_requests(
