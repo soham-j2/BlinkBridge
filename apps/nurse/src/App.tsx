@@ -11,7 +11,7 @@ import {
   Wifi,
   WifiOff
 } from 'lucide-react';
-import type { CareMode, RequestPriority, RequestStatus } from '@blinkbridge/shared';
+import type { CareMode, InteractionMode, RequestPriority, RequestStatus } from '@blinkbridge/shared';
 
 function detectConsoleMode(): CareMode {
   if (typeof window === 'undefined') return 'hospital';
@@ -25,6 +25,7 @@ function detectConsoleMode(): CareMode {
 interface NurseRequest {
   requestId: string;
   bedId: string;
+  interactionMode?: InteractionMode;
   category: string;
   detail: string;
   severity?: 'little' | 'medium' | 'very_bad' | null;
@@ -400,6 +401,11 @@ export function App() {
                       <span className={`pill pill-p${req.priority}`}>P{req.priority}</span>
                       <strong>{isHome ? req.bedId.replace(/^bed-/i, 'ROOM ').toUpperCase() : req.bedId.toUpperCase()}</strong>
                       <span style={{ fontWeight: 700 }}>{formatTitle(req)}</span>
+                      {req.interactionMode === 'assisted' && (
+                        <span className="pill" style={{ background: '#f0fdfa', color: '#0f766e', border: '1px solid #99f6e4' }}>
+                          Assisted
+                        </span>
+                      )}
                       {req.escalated && (
                         <span className="pill pill-warn">
                           <AlertTriangle size={12} /> ESCALATED
@@ -439,6 +445,11 @@ export function App() {
                       : selectedRequest.bedId.toUpperCase()}{' '}
                     — {formatTitle(selectedRequest)}
                   </span>
+                  {selectedRequest.interactionMode === 'assisted' && (
+                    <span className="pill" style={{ background: '#f0fdfa', color: '#0f766e', border: '1px solid #99f6e4' }}>
+                      Assisted
+                    </span>
+                  )}
                 </div>
 
                 <div style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 14 }}>

@@ -28,6 +28,9 @@ export function App() {
   const [helpCountdownSec, setHelpCountdownSec] = useState(
     Math.ceil(timings.stateMachine.helpCountdownMs / 1000)
   );
+  const [assistedRemainingSec, setAssistedRemainingSec] = useState(
+    Math.ceil(timings.assistedMode.answerTimeoutMs / 1000)
+  );
 
   const {
     state: engine,
@@ -209,6 +212,82 @@ export function App() {
     return () => window.clearInterval(id);
   }, [stateName, send]);
 
+  // Assisted Mode: brief asking phase -> waiting
+  useEffect(() => {
+    if (stateName !== 'ASSISTED_ASKING') return;
+    const id = window.setTimeout(() => {
+      send({ type: 'ASSISTED_PROMPT_READY' });
+    }, timings.assistedMode.askingDelayMs);
+    return () => window.clearTimeout(id);
+  }, [stateName, snapshot.context.assistedQuestionIndex, send]);
+
+  // Assisted Mode: camera-lost pause
+  useEffect(() => {
+    if (!stateName.startsWith('ASSISTED_')) return;
+    const cameraLost =
+      !engine.simulatedMode &&
+      (!engine.cameraActive || !engine.faceDetected || engine.faceLostWarning);
+    send({ type: cameraLost ? 'ASSISTED_CAMERA_LOST' : 'ASSISTED_CAMERA_OK' });
+  }, [
+    stateName,
+    engine.simulatedMode,
+    engine.cameraActive,
+    engine.faceDetected,
+    engine.faceLostWarning,
+    send
+  ]);
+
+  // Assisted Mode: answer timeout (pauses while camera cannot see eyes)
+  const assistedElapsedRef = useRef(0);
+  useEffect(() => {
+    if (stateName !== 'ASSISTED_WAITING') {
+      assistedElapsedRef.current = 0;
+      setAssistedRemainingSec(Math.ceil(timings.assistedMode.answerTimeoutMs / 1000));
+      return;
+    }
+    if (snapshot.context.assistedTimedOut || snapshot.context.assistedPausedByCamera) {
+      return;
+    }
+
+    const totalMs = timings.assistedMode.answerTimeoutMs;
+    const id = window.setInterval(() => {
+      assistedElapsedRef.current += 200;
+      const rem = Math.max(0, totalMs - assistedElapsedRef.current);
+      setAssistedRemainingSec(Math.ceil(rem / 1000));
+      if (assistedElapsedRef.current >= totalMs) {
+        window.clearInterval(id);
+        send({ type: 'ASSISTED_TIMEOUT' });
+      }
+    }, 200);
+
+    return () => window.clearInterval(id);
+  }, [
+    stateName,
+    snapshot.context.assistedQuestionIndex,
+    snapshot.context.assistedTimedOut,
+    snapshot.context.assistedPausedByCamera,
+    send
+  ]);
+
+  // Assisted Mode: confirm timeout
+  useEffect(() => {
+    if (stateName !== 'ASSISTED_CONFIRM') return;
+    let remaining = timings.assistedMode.confirmTimeoutMs;
+    setConfirmRemainingSec(Math.ceil(remaining / 1000));
+
+    const id = window.setInterval(() => {
+      if (snapshot.context.assistedPausedByCamera) return;
+      remaining -= 200;
+      setConfirmRemainingSec(Math.max(0, Math.ceil(remaining / 1000)));
+      if (remaining <= 0) {
+        window.clearInterval(id);
+        send({ type: 'CONFIRM_TIMEOUT' });
+      }
+    }, 200);
+
+    return () => window.clearInterval(id);
+  }, [stateName, snapshot.context.assistedPausedByCamera, send]);
+
   const handleRunCalibration = async () => {
     const res = await runCalibration();
     if (res?.ok && stateName === 'CALIBRATE') {
@@ -265,11 +344,18 @@ export function App() {
           dwellProgressPct={dwellProgressPct}
           confirmRemainingSec={confirmRemainingSec}
           helpCountdownSec={helpCountdownSec}
+          assistedRemainingSec={assistedRemainingSec}
           onGoSetup={() => send({ type: 'GO_SETUP' })}
           onGoCalibrate={() => send({ type: 'GO_CALIBRATE' })}
           onOpenGuide={() => send({ type: 'OPEN_GUIDE' })}
           onRestartScanning={() => send({ type: 'RESTART_SCANNING' })}
           onTriggerHelp={() => send({ type: 'TRIGGER_HELP' })}
+          onStartAssisted={() => send({ type: 'START_ASSISTED' })}
+          onStopAssisted={() => send({ type: 'STOP_ASSISTED' })}
+          onAssistedRepeat={() => send({ type: 'ASSISTED_REPEAT' })}
+          onAssistedNext={() => send({ type: 'ASSISTED_NEXT' })}
+          onAssistedCaregiverConfirm={() => send({ type: 'ASSISTED_CAREGIVER_CONFIRM' })}
+          onAssistedCancel={() => send({ type: 'ASSISTED_CANCEL' })}
           onSetSimulatedClosed={setSimulatedClosed}
         />
       )}

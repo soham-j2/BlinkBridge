@@ -31,6 +31,7 @@ def serialize_request(row: dict[str, Any]) -> dict[str, Any]:
         "bedId": row["bed_id"],
         "sessionId": row.get("session_id", "default"),
         "careMode": row.get("care_mode", "hospital"),
+        "interactionMode": row.get("interaction_mode", "independent"),
         "category": row["category"],
         "detail": row["detail"],
         "severity": row["severity"],

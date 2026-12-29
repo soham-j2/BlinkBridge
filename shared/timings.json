@@ -45,6 +45,65 @@
     "tempHoldMs": 120000,
     "manualOverrideMs": 1800000,
     "commandAckTimeoutMs": 4000
+  },
+  "assistedMode": {
+    "answerTimeoutMs": 8000,
+    "askingDelayMs": 400,
+    "confirmTimeoutMs": 8000,
+    "promptInstruction": "Close your eyes until the beep, for yes.",
+    "questions": [
+      {
+        "id": "pain",
+        "label": "Are you in pain?",
+        "spokenQuestion": "Are you in pain?",
+        "summary": "Pain",
+        "icon": "activity",
+        "category": "pain",
+        "detail": "general",
+        "severity": "medium",
+        "priority": 2
+      },
+      {
+        "id": "difficulty_breathing",
+        "label": "Difficulty breathing?",
+        "spokenQuestion": "Are you having difficulty breathing?",
+        "summary": "Difficulty breathing",
+        "icon": "alert",
+        "category": "breathing",
+        "detail": "difficulty_breathing",
+        "priority": 1
+      },
+      {
+        "id": "thirsty",
+        "label": "Are you thirsty?",
+        "spokenQuestion": "Are you thirsty?",
+        "summary": "Thirsty / Water",
+        "icon": "droplet",
+        "category": "needs",
+        "detail": "water",
+        "priority": 3
+      },
+      {
+        "id": "change_position",
+        "label": "Change position?",
+        "spokenQuestion": "Do you need to change position?",
+        "summary": "Change position",
+        "icon": "move",
+        "category": "needs",
+        "detail": "change_position",
+        "priority": 2
+      },
+      {
+        "id": "call_family",
+        "label": "Call family?",
+        "spokenQuestion": "Do you want to call family?",
+        "summary": "Call family",
+        "icon": "phone",
+        "category": "home",
+        "detail": "call_family",
+        "priority": 3
+      }
+    ]
   }
 }
 

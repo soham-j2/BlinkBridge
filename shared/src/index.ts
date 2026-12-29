@@ -4,6 +4,7 @@ export { timings };
 export type TimingsConfig = typeof timings;
 
 export type CareMode = 'hospital' | 'home';
+export type InteractionMode = 'independent' | 'assisted';
 
 export type RequestStatus =
   | 'QUEUED'
@@ -21,6 +22,7 @@ export interface RequestMessage {
   requestId: string;
   bedId: string;
   careMode: CareMode;
+  interactionMode?: InteractionMode;
   category: string;
   detail: string;
   severity?: 'little' | 'medium' | 'very_bad';
