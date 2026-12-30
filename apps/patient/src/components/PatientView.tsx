@@ -334,26 +334,26 @@ export const PatientView: React.FC<PatientViewProps> = ({
       {/* Main Patient Stage */}
       <main className={`patient-stage ${showRoomInPatient ? 'with-room' : ''}`}>
         <div className="patient-primary-col">
-        {guidance && (
-          <div
-            className="patient-guidance-banner"
-            role="status"
-            aria-live="polite"
-          >
-            <div>{localizedGuidanceText}</div>
-            {stateName !== 'RESTING' && stateName !== 'HELP_COUNTDOWN' && stateName !== 'TUTORIAL' && (
-              <div style={{ fontSize: 18, fontWeight: 400, opacity: 0.85, marginTop: 6, color: 'var(--patient-text)' }}>
-                {lang === 'hi'
-                  ? 'कभी भी आराम के लिए: 3 बार तेज़ पलक झपकाएँ'
-                  : lang === 'mr'
-                    ? 'कधीही विश्रांतीसाठी: ३ वेळा पटकन डोळे मिचकावा'
-                    : 'To rest anytime: blink 3 times fast'}
-              </div>
-            )}
-          </div>
-        )}
+          {guidance && (
+            <div
+              className="patient-guidance-banner"
+              role="status"
+              aria-live="polite"
+            >
+              <div>{localizedGuidanceText}</div>
+              {stateName !== 'RESTING' && stateName !== 'HELP_COUNTDOWN' && stateName !== 'TUTORIAL' && (
+                <div style={{ fontSize: 18, fontWeight: 400, opacity: 0.85, marginTop: 6, color: 'var(--patient-text)' }}>
+                  {lang === 'hi'
+                    ? 'कभी भी आराम के लिए: 3 बार तेज़ पलक झपकाएँ'
+                    : lang === 'mr'
+                      ? 'कधीही विश्रांतीसाठी: ३ वेळा पटकन डोळे मिचकावा'
+                      : 'To rest anytime: blink 3 times fast'}
+                </div>
+              )}
+            </div>
+          )}
 
-        {stateName === 'WATCH' && (
+          {stateName === 'WATCH' && (
           <div className="patient-center-card" style={{ maxWidth: 780, width: '100%' }}>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
               <span className="status-chip ok">Watch Mode (Staff / Family)</span>
@@ -461,121 +461,121 @@ export const PatientView: React.FC<PatientViewProps> = ({
               )}
             </div>
 
-            {mode === 'pictures_voice' && (
-              <div className="patient-tile-grid">
-                {items.map((item, idx) => {
-                  const isHighlighted = idx === context.highlightedIndex;
-                  const isHelp = item.kind === 'help';
-                  const loc = getLocalizedMenuText(item.id, lang, item.label, item.spokenLabel);
-                  return (
-                    <div
-                      key={item.id}
-                      className={`patient-tile ${isHighlighted ? 'highlighted' : ''} ${isHelp ? 'urgent-tile' : ''}`}
-                    >
-                      <MenuIcon name={item.icon} size={52} />
-                      <div className="patient-tile-label">{loc.label}</div>
-                      <div className="dwell-bar-track">
-                        <div
-                          className="dwell-bar-fill"
-                          style={{ width: `${isHighlighted ? dwellProgressPct : 0}%` }}
-                        />
+              {mode === 'pictures_voice' && (
+                <div className="patient-tile-grid">
+                  {items.map((item, idx) => {
+                    const isHighlighted = idx === context.highlightedIndex;
+                    const isHelp = item.kind === 'help';
+                    const loc = getLocalizedMenuText(item.id, lang, item.label, item.spokenLabel);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`patient-tile ${isHighlighted ? 'highlighted' : ''} ${isHelp ? 'urgent-tile' : ''}`}
+                      >
+                        <MenuIcon name={item.icon} size={52} />
+                        <div className="patient-tile-label">{loc.label}</div>
+                        <div className="dwell-bar-track">
+                          <div
+                            className="dwell-bar-fill"
+                            style={{ width: `${isHighlighted ? dwellProgressPct : 0}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+              )}
+
+              {mode === 'large_card' && highlightedItem && localizedHighlighted && (
+                <div className="patient-single-card">
+                  <MenuIcon name={highlightedItem.icon} size={96} />
+                  <div style={{ fontSize: 52, fontWeight: 700, marginTop: 18 }}>
+                    {localizedHighlighted.label}
+                  </div>
+                  <div className="dwell-bar-track" style={{ width: '80%', marginTop: 24 }}>
+                    <div className="dwell-bar-fill" style={{ width: `${dwellProgressPct}%` }} />
+                  </div>
+                </div>
+              )}
+
+              {mode === 'audio_first' && highlightedItem && localizedHighlighted && (
+                <div className="patient-center-card">
+                  <Volume2 size={64} style={{ color: 'var(--patient-highlight)' }} />
+                  <div style={{ fontSize: 44, fontWeight: 700, marginTop: 16 }}>
+                    {localizedHighlighted.spoken}
+                  </div>
+                  <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
+                    Close eyes until the beep to select
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {stateName === 'CONFIRM' && context.pendingRequest && (
+            <div className="patient-center-card">
+              <div style={{ fontSize: 42, fontWeight: 700, color: 'var(--patient-highlight)' }}>
+                Send {context.pendingRequest.displaySummary}?
               </div>
-            )}
-
-            {mode === 'large_card' && highlightedItem && localizedHighlighted && (
-              <div className="patient-single-card">
-                <MenuIcon name={highlightedItem.icon} size={96} />
-                <div style={{ fontSize: 52, fontWeight: 700, marginTop: 18 }}>
-                  {localizedHighlighted.label}
-                </div>
-                <div className="dwell-bar-track" style={{ width: '80%', marginTop: 24 }}>
-                  <div className="dwell-bar-fill" style={{ width: `${dwellProgressPct}%` }} />
-                </div>
+              <div style={{ fontSize: 28, marginTop: 18 }}>
+                Close eyes until beep = <strong>YES</strong>
               </div>
-            )}
-
-            {mode === 'audio_first' && highlightedItem && localizedHighlighted && (
-              <div className="patient-center-card">
-                <Volume2 size={64} style={{ color: 'var(--patient-highlight)' }} />
-                <div style={{ fontSize: 44, fontWeight: 700, marginTop: 16 }}>
-                  {localizedHighlighted.spoken}
-                </div>
-                <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
-                  Close eyes until the beep to select
-                </div>
+              <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
+                No blink within {confirmRemainingSec} s = Cancel
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {stateName === 'CONFIRM' && context.pendingRequest && (
-          <div className="patient-center-card">
-            <div style={{ fontSize: 42, fontWeight: 700, color: 'var(--patient-highlight)' }}>
-              Send {context.pendingRequest.displaySummary}?
+          {stateName === 'HELP_COUNTDOWN' && (
+            <div className="patient-center-card urgent-border">
+              <AlertTriangle size={68} style={{ color: 'var(--patient-urgent)' }} />
+              <div style={{ fontSize: 44, fontWeight: 700, marginTop: 14 }}>
+                Sending HELP in {helpCountdownSec} s
+              </div>
+              <div style={{ fontSize: 26, marginTop: 14 }}>
+                Close eyes until beep to CANCEL
+              </div>
             </div>
-            <div style={{ fontSize: 28, marginTop: 18 }}>
-              Close eyes until beep = <strong>YES</strong>
-            </div>
-            <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
-              No blink within {confirmRemainingSec} s = Cancel
-            </div>
-          </div>
-        )}
+          )}
 
-        {stateName === 'HELP_COUNTDOWN' && (
-          <div className="patient-center-card urgent-border">
-            <AlertTriangle size={68} style={{ color: 'var(--patient-urgent)' }} />
-            <div style={{ fontSize: 44, fontWeight: 700, marginTop: 14 }}>
-              Sending HELP in {helpCountdownSec} s
+          {stateName === 'TRACKING' && context.activeRequest && (
+            <div className={`patient-center-card ${context.activeRequest.status === 'NOT_DELIVERED' ? 'urgent-border' : ''}`}>
+              <div
+                className="tracking-status-badge"
+                style={
+                  context.activeRequest.status === 'NOT_DELIVERED'
+                    ? { background: 'var(--patient-urgent)', color: '#ffffff' }
+                    : context.activeRequest.status === 'COMING' || context.activeRequest.status === 'DONE'
+                      ? { background: 'var(--patient-success)', color: '#0b1b26' }
+                      : undefined
+                }
+              >
+                {context.activeRequest.status === 'NOT_DELIVERED'
+                  ? 'NOT DELIVERED'
+                  : context.activeRequest.status}
+              </div>
+              <div style={{ fontSize: 38, fontWeight: 700, marginTop: 16 }}>
+                {context.pendingRequest?.displaySummary ?? context.activeRequest.detail}
+              </div>
+              <div style={{ fontSize: 22, opacity: 0.9, marginTop: 12 }}>
+                {context.activeRequest.status === 'NOT_DELIVERED'
+                  ? `Not delivered to ${isHome ? 'family' : 'nurse'} console — retrying automatically with same ID.`
+                  : context.nurseReply
+                    ? `${isHome ? 'Family' : 'Nurse'} reply: ${context.nurseReply}`
+                    : serverConnected
+                      ? `Waiting for ${isHome ? 'family' : 'nurse'} acknowledgement…`
+                      : 'Server offline — retrying automatically.'}
+              </div>
+              <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
+                <button className="patient-urgent-btn" onClick={onTriggerHelp}>
+                  <AlertTriangle size={24} /> HELP
+                </button>
+                <button className="patient-staff-btn" onClick={onRestartScanning}>
+                  Double blink to open menu / call Help
+                </button>
+              </div>
             </div>
-            <div style={{ fontSize: 26, marginTop: 14 }}>
-              Close eyes until beep to CANCEL
-            </div>
-          </div>
-        )}
-
-        {stateName === 'TRACKING' && context.activeRequest && (
-          <div className={`patient-center-card ${context.activeRequest.status === 'NOT_DELIVERED' ? 'urgent-border' : ''}`}>
-            <div
-              className="tracking-status-badge"
-              style={
-                context.activeRequest.status === 'NOT_DELIVERED'
-                  ? { background: 'var(--patient-urgent)', color: '#ffffff' }
-                  : context.activeRequest.status === 'COMING' || context.activeRequest.status === 'DONE'
-                    ? { background: 'var(--patient-success)', color: '#0b1b26' }
-                    : undefined
-              }
-            >
-              {context.activeRequest.status === 'NOT_DELIVERED'
-                ? 'NOT DELIVERED'
-                : context.activeRequest.status}
-            </div>
-            <div style={{ fontSize: 38, fontWeight: 700, marginTop: 16 }}>
-              {context.pendingRequest?.displaySummary ?? context.activeRequest.detail}
-            </div>
-            <div style={{ fontSize: 22, opacity: 0.9, marginTop: 12 }}>
-              {context.activeRequest.status === 'NOT_DELIVERED'
-                ? `Not delivered to ${isHome ? 'family' : 'nurse'} console — retrying automatically with same ID.`
-                : context.nurseReply
-                  ? `${isHome ? 'Family' : 'Nurse'} reply: ${context.nurseReply}`
-                  : serverConnected
-                    ? `Waiting for ${isHome ? 'family' : 'nurse'} acknowledgement…`
-                    : 'Server offline — retrying automatically.'}
-            </div>
-            <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
-              <button className="patient-urgent-btn" onClick={onTriggerHelp}>
-                <AlertTriangle size={24} /> HELP
-              </button>
-              <button className="patient-staff-btn" onClick={onRestartScanning}>
-                Double blink to open menu / call Help
-              </button>
-            </div>
-          </div>
-        )}
+          )}
 
         </div>
 

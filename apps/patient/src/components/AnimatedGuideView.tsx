@@ -25,7 +25,7 @@ import {
   saveLang,
   type AppLang
 } from '../interaction/i18n';
-import { speakText, stopSpeech } from '../interaction/speech';
+import { speakTextAsync, stopSpeech } from '../interaction/speech';
 
 export type GuideLang = AppLang;
 export type GuideProfile = 'standard' | 'pictures' | 'voice' | 'large_text' | 'single_card';
@@ -319,12 +319,12 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
 
     const title = step.title[lang];
     const caption = step.caption[lang];
-    speakText(`${title}. ${caption}`, { muted, lang });
+    const speechPromise = speakTextAsync(`${title}. ${caption}`, { muted, lang });
 
     let cancelled = false;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-    const runSequence = async () => {
+    const runAnimation = async () => {
       if (step.blinks && step.blinks > 0) {
         for (let b = 1; b <= step.blinks; b++) {
           await wait(900);
@@ -350,10 +350,15 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
         }
         setBlinkCue('');
       } else {
-        await wait(3800);
+        await wait(2600);
       }
+    };
 
-      await wait(2400);
+    const runSequence = async () => {
+      // Wait for BOTH the eye animation and full voice narration to finish before advancing
+      await Promise.all([runAnimation(), speechPromise]);
+      if (cancelled || runId !== runIdRef.current) return;
+      await wait(900);
       if (!cancelled && runId === runIdRef.current && playing) {
         setStepIdx((prev) => (prev + 1) % steps.length);
       }

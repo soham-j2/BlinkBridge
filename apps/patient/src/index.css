@@ -382,6 +382,11 @@ button {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.patient-staff-select option {
+  background: #18181b;
+  color: #fafafa;
+}
+
 .patient-staff-btn.sim {
   background: var(--patient-highlight);
   color: var(--patient-highlight-text);
@@ -950,9 +955,15 @@ button {
   border-radius: 999px;
   border: 1px solid var(--setup-border);
   background: var(--setup-surface);
+  color: var(--setup-text);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
+}
+
+.guide-select option {
+  background: #ffffff;
+  color: #18181b;
 }
 
 .guide-monitor {

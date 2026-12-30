@@ -80,7 +80,12 @@ function selectNaturalVoice(lang: AppLang): SpeechSynthesisVoice | null {
   return [...matching].sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
-async function tryElevenLabs(text: string, lang: AppLang, seq: number): Promise<boolean> {
+async function tryElevenLabs(
+  text: string,
+  lang: AppLang,
+  seq: number,
+  onDone?: () => void
+): Promise<boolean> {
   if (!elevenLabsAvailable || typeof fetch === 'undefined') return false;
   const cacheKey = `${lang}:${text}`;
   try {
@@ -98,7 +103,10 @@ async function tryElevenLabs(text: string, lang: AppLang, seq: number): Promise<
       objectUrl = URL.createObjectURL(blob);
       ttsCache.set(cacheKey, objectUrl);
     }
-    if (seq !== speakSeq) return true;
+    if (seq !== speakSeq) {
+      onDone?.();
+      return true;
+    }
     if (activeAudio) {
       activeAudio.pause();
       activeAudio = null;
@@ -114,6 +122,11 @@ async function tryElevenLabs(text: string, lang: AppLang, seq: number): Promise<
     activeAudio = audio;
     audio.onended = () => {
       if (activeAudio === audio) activeAudio = null;
+      onDone?.();
+    };
+    audio.onerror = () => {
+      if (activeAudio === audio) activeAudio = null;
+      onDone?.();
     };
     await audio.play();
     return true;
@@ -124,9 +137,12 @@ async function tryElevenLabs(text: string, lang: AppLang, seq: number): Promise<
 
 export function speakText(
   text: string,
-  options?: { muted?: boolean; rate?: number; lang?: AppLang }
+  options?: { muted?: boolean; rate?: number; lang?: AppLang; onDone?: () => void }
 ): void {
-  if (options?.muted || typeof window === 'undefined' || !text.trim()) return;
+  if (options?.muted || typeof window === 'undefined' || !text.trim()) {
+    options?.onDone?.();
+    return;
+  }
   const lang: AppLang = options?.lang ?? 'en';
   const seq = ++speakSeq;
 
@@ -140,22 +156,45 @@ export function speakText(
   }
 
   if (configChecked && elevenLabsAvailable) {
-    void tryElevenLabs(text, lang, seq).then((played) => {
+    void tryElevenLabs(text, lang, seq, options?.onDone).then((played) => {
       if (!played && seq === speakSeq) {
-        speakWithBrowserVoice(text, lang, options?.rate);
+        speakWithBrowserVoice(text, lang, options?.rate, false, options?.onDone);
       }
     });
     return;
   }
 
-  speakWithBrowserVoice(text, lang, options?.rate);
+  speakWithBrowserVoice(text, lang, options?.rate, false, options?.onDone);
+}
+
+export function speakTextAsync(
+  text: string,
+  options?: { muted?: boolean; rate?: number; lang?: AppLang }
+): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+    speakText(text, { ...options, onDone: finish });
+    // Safety cap (20s) in case browser blocks autoplay or speechSynthesis hangs
+    if (typeof window !== 'undefined') {
+      window.setTimeout(finish, 20000);
+    } else {
+      finish();
+    }
+  });
 }
 
 function speakWithBrowserVoice(
   text: string,
   lang: AppLang,
   rate?: number,
-  skipCustomVoice = false
+  skipCustomVoice = false,
+  onDone?: () => void
 ): void {
   if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
     try {
@@ -180,19 +219,22 @@ function speakWithBrowserVoice(
           activeUtterance = utterance;
           utterance.onend = () => {
             if (activeUtterance === utterance) activeUtterance = null;
+            onDone?.();
           };
           utterance.onerror = () => {
             if (activeUtterance === utterance) activeUtterance = null;
             // If an Online/Natural voice failed (e.g. offline), retry with OS default voice
             if (!skipCustomVoice && voice) {
-              speakWithBrowserVoice(text, lang, rate, true);
+              speakWithBrowserVoice(text, lang, rate, true, onDone);
             } else {
               playFallbackCue();
+              onDone?.();
             }
           };
           window.speechSynthesis.speak(utterance);
         } catch {
           playFallbackCue();
+          onDone?.();
         }
       }, 35);
       return;
@@ -202,6 +244,7 @@ function speakWithBrowserVoice(
   }
 
   playFallbackCue();
+  onDone?.();
 }
 
 export function stopSpeech(): void {
