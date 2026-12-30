@@ -49,6 +49,14 @@ export function App() {
     watchDetectorRef.current = new WatchActivityDetector();
   }
 
+  // Auto-start camera by default on first load (gracefully falls back if permission denied)
+  const autoStartedCameraRef = useRef(false);
+  useEffect(() => {
+    if (autoStartedCameraRef.current) return;
+    autoStartedCameraRef.current = true;
+    void startCamera();
+  }, [startCamera]);
+
   const stateName = String(snapshot.value);
   const isSetup = stateName === 'SETUP' || stateName === 'CALIBRATE';
   const isGuide = stateName === 'TUTORIAL';
