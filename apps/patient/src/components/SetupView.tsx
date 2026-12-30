@@ -180,13 +180,6 @@ export const SetupView: React.FC<SetupViewProps> = ({
         </div>
       </section>
 
-      <div className="disclaimer-banner" role="note">
-        <AlertTriangle size={18} />
-        <span>
-          Assistive communication prototype — not a medical device. Never replaces nurse calls, monitors, or clinical checks. Video stays in the browser.
-        </span>
-      </div>
-
       <div className="setup-grid">
         {/* Left: Camera preview & face guide */}
         <section className="card" aria-label="Camera setup">
