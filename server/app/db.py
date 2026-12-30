@@ -49,7 +49,6 @@ class Database:
                     bed_id TEXT NOT NULL,
                     session_id TEXT NOT NULL DEFAULT 'default',
                     care_mode TEXT NOT NULL DEFAULT 'hospital',
-                    interaction_mode TEXT NOT NULL DEFAULT 'independent',
                     category TEXT NOT NULL,
                     detail TEXT NOT NULL,
                     severity TEXT,
@@ -92,14 +91,12 @@ class Database:
                 );
                 """
             )
-            # Safe migration for existing SQLite files created before care_mode / session_id / interaction_mode
+            # Safe migration for existing SQLite files created before care_mode / session_id
             req_cols = {r["name"] for r in conn.execute("PRAGMA table_info(requests)").fetchall()}
             if "care_mode" not in req_cols:
                 conn.execute("ALTER TABLE requests ADD COLUMN care_mode TEXT NOT NULL DEFAULT 'hospital'")
             if "session_id" not in req_cols:
                 conn.execute("ALTER TABLE requests ADD COLUMN session_id TEXT NOT NULL DEFAULT 'default'")
-            if "interaction_mode" not in req_cols:
-                conn.execute("ALTER TABLE requests ADD COLUMN interaction_mode TEXT NOT NULL DEFAULT 'independent'")
             health_cols = {r["name"] for r in conn.execute("PRAGMA table_info(device_health)").fetchall()}
             if "care_mode" not in health_cols:
                 conn.execute("ALTER TABLE device_health ADD COLUMN care_mode TEXT NOT NULL DEFAULT 'hospital'")
@@ -122,16 +119,15 @@ class Database:
                 conn.execute(
                     """
                     INSERT INTO requests (
-                        request_id, bed_id, session_id, care_mode, interaction_mode, category, detail, severity,
+                        request_id, bed_id, session_id, care_mode, category, detail, severity,
                         priority, created_at, updated_at, status, nurse_reply, escalated
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)
                     """,
                     (
                         msg.requestId,
                         msg.bedId,
                         msg.sessionId,
                         msg.careMode,
-                        msg.interactionMode,
                         msg.category,
                         msg.detail,
                         msg.severity,

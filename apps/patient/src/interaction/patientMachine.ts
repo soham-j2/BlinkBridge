@@ -3,7 +3,6 @@ import {
   timings,
   type BlinkEvent,
   type CareMode,
-  type InteractionMode,
   type RequestMessage,
   type RequestPriority,
   type RequestStatus
@@ -24,7 +23,6 @@ export interface PendingRequest {
 export interface PatientMachineContext {
   bedId: string;
   careMode: CareMode;
-  interactionMode: InteractionMode;
   menuId: MenuId;
   highlightedIndex: number;
   roundCount: number;
@@ -40,9 +38,6 @@ export interface PatientMachineContext {
   tutorialFailures: number;
   helpCountdownRemainingMs: number;
   confirmRemainingMs: number;
-  assistedQuestionIndex: number;
-  assistedTimedOut: boolean;
-  assistedPausedByCamera: boolean;
 }
 
 export type PatientMachineEvent =
@@ -61,17 +56,7 @@ export type PatientMachineEvent =
   | { type: 'HELP_COUNTDOWN_DONE' }
   | { type: 'REQUEST_STATUS_UPDATE'; requestId: string; status: RequestStatus; nurseReply?: string }
   | { type: 'RESTART_SCANNING' }
-  | { type: 'TRIGGER_HELP' }
-  | { type: 'START_ASSISTED' }
-  | { type: 'STOP_ASSISTED' }
-  | { type: 'ASSISTED_PROMPT_READY' }
-  | { type: 'ASSISTED_TIMEOUT' }
-  | { type: 'ASSISTED_REPEAT' }
-  | { type: 'ASSISTED_NEXT' }
-  | { type: 'ASSISTED_CAMERA_LOST' }
-  | { type: 'ASSISTED_CAMERA_OK' }
-  | { type: 'ASSISTED_CAREGIVER_CONFIRM' }
-  | { type: 'ASSISTED_CANCEL' };
+  | { type: 'TRIGGER_HELP' };
 
 function createUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -105,19 +90,6 @@ function buildPendingRequest(
     priority: computePriority(category, detail),
     displaySummary: item.label,
     spokenSummary: item.spokenLabel
-  };
-}
-
-function buildAssistedPendingRequest(questionIndex: number): PendingRequest {
-  const questions = timings.assistedMode.questions;
-  const q = questions[questionIndex % questions.length] ?? questions[0];
-  return {
-    category: q.category,
-    detail: q.detail,
-    severity: 'severity' in q ? (q.severity as 'little' | 'medium' | 'very_bad') : undefined,
-    priority: q.priority as RequestPriority,
-    displaySummary: q.summary,
-    spokenSummary: q.summary
   };
 }
 
@@ -165,7 +137,6 @@ export const patientMachine = setup({
   context: {
     bedId: 'bed-1',
     careMode: 'hospital',
-    interactionMode: 'independent',
     menuId: 'root',
     highlightedIndex: 0,
     roundCount: 0,
@@ -180,10 +151,7 @@ export const patientMachine = setup({
     tutorialPracticeCount: 0,
     tutorialFailures: 0,
     helpCountdownRemainingMs: timings.stateMachine.helpCountdownMs,
-    confirmRemainingMs: timings.stateMachine.confirmTimeoutMs,
-    assistedQuestionIndex: 0,
-    assistedTimedOut: false,
-    assistedPausedByCamera: false
+    confirmRemainingMs: timings.stateMachine.confirmTimeoutMs
   },
   on: {
     SET_CARE_MODE: {
@@ -209,36 +177,9 @@ export const patientMachine = setup({
         nurseReply: ({ context, event }) => event.nurseReply ?? context.nurseReply
       })
     },
-    GO_SETUP: {
-      target: '.SETUP',
-      actions: assign({
-        interactionMode: 'independent',
-        assistedTimedOut: false,
-        assistedPausedByCamera: false
-      })
-    },
+    GO_SETUP: { target: '.SETUP' },
     GO_CALIBRATE: { target: '.CALIBRATE' },
-    OPEN_GUIDE: { target: '.TUTORIAL' },
-    START_ASSISTED: {
-      target: '.ASSISTED_ASKING',
-      actions: assign({
-        interactionMode: 'assisted',
-        assistedQuestionIndex: 0,
-        assistedTimedOut: false,
-        assistedPausedByCamera: false,
-        pendingRequest: null,
-        isPaused: false
-      })
-    },
-    STOP_ASSISTED: {
-      target: '.RESTING',
-      actions: assign({
-        interactionMode: 'independent',
-        assistedTimedOut: false,
-        assistedPausedByCamera: false,
-        pendingRequest: null
-      })
-    }
+    OPEN_GUIDE: { target: '.TUTORIAL' }
   },
   states: {
     SETUP: {
@@ -560,7 +501,6 @@ export const patientMachine = setup({
             requestId: createUuid(),
             bedId: context.bedId,
             careMode: context.careMode,
-            interactionMode: context.interactionMode,
             category: req?.category ?? 'help',
             detail: req?.detail ?? 'urgent_help',
             severity: req?.severity,
@@ -578,41 +518,15 @@ export const patientMachine = setup({
     TRACKING: {
       on: {
         TRIGGER_HELP: {
-          guard: ({ context }) => context.interactionMode === 'independent',
           target: 'HELP_COUNTDOWN'
-        },
-        ASSISTED_REPEAT: {
-          guard: ({ context }) => context.interactionMode === 'assisted',
-          target: 'ASSISTED_ASKING',
-          actions: assign({
-            assistedTimedOut: false,
-            pendingRequest: null
-          })
-        },
-        ASSISTED_NEXT: {
-          guard: ({ context }) => context.interactionMode === 'assisted',
-          target: 'ASSISTED_ASKING',
-          actions: assign({
-            assistedQuestionIndex: ({ context }) =>
-              (context.assistedQuestionIndex + 1) % timings.assistedMode.questions.length,
-            assistedTimedOut: false,
-            pendingRequest: null
-          })
         },
         BLINK: [
           {
-            guard: ({ context, event }) =>
-              context.interactionMode === 'independent' &&
-              event.type === 'BLINK' &&
-              (event.blink.classification === 'REST_LONG' ||
-                event.blink.classification === 'TRIPLE_QUICK'),
+            guard: 'isRestGesture',
             target: 'RESTING'
           },
           {
-            guard: ({ context, event }) =>
-              context.interactionMode === 'independent' &&
-              event.type === 'BLINK' &&
-              event.blink.classification === 'DOUBLE_LONG',
+            guard: 'isDoubleLong',
             target: 'SCANNING',
             actions: assign({
               menuId: 'root',
@@ -622,110 +536,11 @@ export const patientMachine = setup({
           }
         ],
         RESTART_SCANNING: {
-          guard: ({ context }) => context.interactionMode === 'independent',
           target: 'SCANNING',
           actions: assign({
             menuId: 'root',
             highlightedIndex: 0,
             roundCount: 0
-          })
-        }
-      }
-    },
-    ASSISTED_ASKING: {
-      entry: assign({
-        assistedTimedOut: false,
-        pendingRequest: null
-      }),
-      on: {
-        ASSISTED_CAMERA_LOST: {
-          actions: assign({ assistedPausedByCamera: true })
-        },
-        ASSISTED_CAMERA_OK: {
-          actions: assign({ assistedPausedByCamera: false })
-        },
-        ASSISTED_PROMPT_READY: {
-          target: 'ASSISTED_WAITING'
-        },
-        ASSISTED_NEXT: {
-          target: 'ASSISTED_ASKING',
-          actions: assign({
-            assistedQuestionIndex: ({ context }) =>
-              (context.assistedQuestionIndex + 1) % timings.assistedMode.questions.length,
-            assistedTimedOut: false
-          })
-        }
-      }
-    },
-    ASSISTED_WAITING: {
-      on: {
-        ASSISTED_CAMERA_LOST: {
-          actions: assign({ assistedPausedByCamera: true })
-        },
-        ASSISTED_CAMERA_OK: {
-          actions: assign({ assistedPausedByCamera: false })
-        },
-        ASSISTED_TIMEOUT: {
-          guard: ({ context }) => !context.assistedPausedByCamera && !context.assistedTimedOut,
-          actions: assign({ assistedTimedOut: true })
-        },
-        ASSISTED_REPEAT: {
-          target: 'ASSISTED_ASKING',
-          actions: assign({ assistedTimedOut: false })
-        },
-        ASSISTED_NEXT: {
-          target: 'ASSISTED_ASKING',
-          actions: assign({
-            assistedQuestionIndex: ({ context }) =>
-              (context.assistedQuestionIndex + 1) % timings.assistedMode.questions.length,
-            assistedTimedOut: false
-          })
-        },
-        BLINK: {
-          // Only LONG (700-3000ms) means YES; double-blink, quick-blink, and long-closure rest are disabled
-          guard: ({ context, event }) =>
-            !context.assistedTimedOut &&
-            !context.assistedPausedByCamera &&
-            event.type === 'BLINK' &&
-            event.blink.classification === 'LONG',
-          target: 'ASSISTED_CONFIRM',
-          actions: assign({
-            pendingRequest: ({ context }) =>
-              buildAssistedPendingRequest(context.assistedQuestionIndex)
-          })
-        }
-      }
-    },
-    ASSISTED_CONFIRM: {
-      on: {
-        ASSISTED_CAMERA_LOST: {
-          actions: assign({ assistedPausedByCamera: true })
-        },
-        ASSISTED_CAMERA_OK: {
-          actions: assign({ assistedPausedByCamera: false })
-        },
-        BLINK: {
-          guard: ({ context, event }) =>
-            !context.assistedPausedByCamera &&
-            event.type === 'BLINK' &&
-            event.blink.classification === 'LONG',
-          target: 'SENDING'
-        },
-        ASSISTED_CAREGIVER_CONFIRM: {
-          target: 'SENDING'
-        },
-        ASSISTED_CANCEL: {
-          target: 'ASSISTED_ASKING',
-          actions: assign({
-            pendingRequest: null,
-            assistedTimedOut: false
-          })
-        },
-        CONFIRM_TIMEOUT: {
-          target: 'ASSISTED_ASKING',
-          actions: assign({
-            pendingRequest: null,
-            assistedTimedOut: false
           })
         }
       }

@@ -281,63 +281,6 @@ def test_demo_session_isolation_and_start_page(tmp_path: Path) -> None:
     assert [r["requestId"] for r in a_reqs] == ["req-judge-a"]
 
 
-def test_assisted_mode_persistence_and_migration(tmp_path: Path) -> None:
-    import sqlite3
-
-    db_file = tmp_path / "legacy.db"
-    # Create legacy requests table without interaction_mode to test safe migration
-    with sqlite3.connect(db_file) as conn:
-        conn.execute(
-            """
-            CREATE TABLE requests (
-                request_id TEXT PRIMARY KEY,
-                bed_id TEXT NOT NULL,
-                category TEXT NOT NULL,
-                detail TEXT NOT NULL,
-                severity TEXT,
-                priority INTEGER NOT NULL,
-                created_at INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL,
-                status TEXT NOT NULL,
-                nurse_reply TEXT,
-                escalated INTEGER NOT NULL DEFAULT 0
-            )
-            """
-        )
-
-    app = create_app(db_path=db_file, timings=TIMINGS)
-    client = TestClient(app)
-
-    with (
-        client.websocket_connect("/ws/console/home?session=s-assisted") as ws_home,
-        client.websocket_connect("/ws/patient/bed-1?session=s-assisted") as ws_patient,
-    ):
-        assert ws_home.receive_json()["type"] == "snapshot"
-        assert ws_patient.receive_json()["type"] == "restore"
-
-        ws_patient.send_json({
-            "v": 1,
-            "type": "request",
-            "requestId": "req-assisted-1",
-            "bedId": "bed-1",
-            "careMode": "home",
-            "interactionMode": "assisted",
-            "category": "breathing",
-            "detail": "difficulty_breathing",
-            "priority": 1,
-            "createdAt": int(time.time() * 1000),
-            "status": "QUEUED",
-        })
-        p_ack = ws_patient.receive_json()
-        h_msg = ws_home.receive_json()
-        assert p_ack["request"]["interactionMode"] == "assisted"
-        assert h_msg["request"]["interactionMode"] == "assisted"
-
-    reqs = client.get("/api/requests?care_mode=home&session_id=s-assisted").json()["requests"]
-    assert len(reqs) == 1
-    assert reqs[0]["interactionMode"] == "assisted"
-
-
 
 
 

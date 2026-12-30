@@ -45,18 +45,11 @@ interface PatientViewProps {
   dwellProgressPct: number;
   confirmRemainingSec: number;
   helpCountdownSec: number;
-  assistedRemainingSec: number;
   onGoSetup: () => void;
   onGoCalibrate: () => void;
   onOpenGuide: () => void;
   onRestartScanning: () => void;
   onTriggerHelp: () => void;
-  onStartAssisted: () => void;
-  onStopAssisted: () => void;
-  onAssistedRepeat: () => void;
-  onAssistedNext: () => void;
-  onAssistedCaregiverConfirm: () => void;
-  onAssistedCancel: () => void;
   onSetSimulatedClosed: (closed: boolean) => void;
 }
 
@@ -74,18 +67,11 @@ export const PatientView: React.FC<PatientViewProps> = ({
   dwellProgressPct,
   confirmRemainingSec,
   helpCountdownSec,
-  assistedRemainingSec,
   onGoSetup,
   onGoCalibrate,
   onOpenGuide,
   onRestartScanning,
   onTriggerHelp,
-  onStartAssisted,
-  onStopAssisted,
-  onAssistedRepeat,
-  onAssistedNext,
-  onAssistedCaregiverConfirm,
-  onAssistedCancel,
   onSetSimulatedClosed
 }) => {
   const [mode, setMode] = useState<PatientDisplayMode>('pictures_voice');
@@ -101,11 +87,6 @@ export const PatientView: React.FC<PatientViewProps> = ({
   const items = getMenuItems(context.menuId, context.careMode);
   const highlightedItem = items[context.highlightedIndex] ?? items[0];
   const isHome = context.careMode === 'home';
-  const isAssisted = context.interactionMode === 'assisted';
-  const assistedQuestion =
-    timings.assistedMode.questions[
-      context.assistedQuestionIndex % timings.assistedMode.questions.length
-    ] ?? timings.assistedMode.questions[0];
 
   const guidance = getScreenGuidance({
     stateName,
@@ -119,36 +100,6 @@ export const PatientView: React.FC<PatientViewProps> = ({
   const localizedHighlighted = highlightedItem
     ? getLocalizedMenuText(highlightedItem.id, lang, highlightedItem.label, highlightedItem.spokenLabel)
     : null;
-
-  // Speak Assisted Mode prompts in English only
-  const lastAssistedSpokenRef = React.useRef<string | null>(null);
-  useEffect(() => {
-    if (stateName === 'ASSISTED_ASKING') {
-      const key = `ask:${context.assistedQuestionIndex}:${assistedQuestion.id}`;
-      if (lastAssistedSpokenRef.current !== key) {
-        lastAssistedSpokenRef.current = key;
-        speakText(
-          `${assistedQuestion.spokenQuestion} ${timings.assistedMode.promptInstruction}`,
-          { muted, lang: 'en' }
-        );
-      }
-      return;
-    }
-    if (stateName === 'ASSISTED_CONFIRM') {
-      const key = `confirm:${context.assistedQuestionIndex}:${context.pendingRequest?.displaySummary ?? assistedQuestion.id}`;
-      if (lastAssistedSpokenRef.current !== key) {
-        lastAssistedSpokenRef.current = key;
-        speakText('Send this? Close your eyes until the beep, for yes.', {
-          muted,
-          lang: 'en'
-        });
-      }
-      return;
-    }
-    if (stateName !== 'ASSISTED_WAITING') {
-      lastAssistedSpokenRef.current = null;
-    }
-  }, [stateName, context.assistedQuestionIndex, assistedQuestion, context.pendingRequest, muted]);
 
   // Speak screen guidance once per state/requestId+status; in SCANNING, speak only when the
   // highlighted card actually changes so audio always matches what is on screen.
@@ -218,19 +169,11 @@ export const PatientView: React.FC<PatientViewProps> = ({
             </button>
 
             <span className="status-chip neutral">
-              Mode: {context.careMode === 'home' ? 'Home' : 'Hospital'} ·{' '}
-              {isAssisted ? 'Assisted' : 'Independent'}
+              Mode: {context.careMode === 'home' ? 'Home' : 'Hospital'}
             </span>
           </div>
 
           <div className="status-controls">
-            <button
-              className={`patient-staff-btn ${isAssisted ? 'sim' : ''}`}
-              onClick={isAssisted ? onStopAssisted : onStartAssisted}
-              title="Caregiver: Toggle Assisted Mode (single yes/no blink questions)"
-            >
-              {isAssisted ? 'Stop Assisted Mode' : 'Start Assisted Mode'}
-            </button>
             {engine.simulatedMode && (
               <button
                 className="patient-staff-btn sim"
@@ -363,14 +306,14 @@ export const PatientView: React.FC<PatientViewProps> = ({
       {/* Main Patient Stage */}
       <main className={`patient-stage ${showRoomInPatient ? 'with-room' : ''}`}>
         <div className="patient-primary-col">
-        {guidance && !stateName.startsWith('ASSISTED_') && (
+        {guidance && (
           <div
             className="patient-guidance-banner"
             role="status"
             aria-live="polite"
           >
             <div>{localizedGuidanceText}</div>
-            {stateName !== 'RESTING' && stateName !== 'HELP_COUNTDOWN' && stateName !== 'TUTORIAL' && !isAssisted && (
+            {stateName !== 'RESTING' && stateName !== 'HELP_COUNTDOWN' && stateName !== 'TUTORIAL' && (
               <div style={{ fontSize: 18, fontWeight: 400, opacity: 0.85, marginTop: 6, color: 'var(--patient-text)' }}>
                 {lang === 'hi'
                   ? 'कभी भी आराम के लिए: 3 बार तेज़ पलक झपकाएँ'
@@ -488,116 +431,6 @@ export const PatientView: React.FC<PatientViewProps> = ({
           </div>
         )}
 
-        {(stateName === 'ASSISTED_ASKING' || stateName === 'ASSISTED_WAITING') && (
-          <div className="patient-center-card" style={{ maxWidth: 760, width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-              <span className="status-chip ok">
-                Assisted Mode · Question {context.assistedQuestionIndex + 1} of{' '}
-                {timings.assistedMode.questions.length}
-              </span>
-              {context.assistedPausedByCamera && (
-                <span className="status-chip urgent">
-                  <AlertTriangle size={15} /> Camera cannot see eyes — Paused
-                </span>
-              )}
-            </div>
-
-            <MenuIcon name={assistedQuestion.icon as any} size={92} />
-
-            <div style={{ fontSize: 44, fontWeight: 700, marginTop: 14, color: 'var(--patient-highlight)' }}>
-              {assistedQuestion.label}
-            </div>
-
-            <div style={{ fontSize: 26, marginTop: 12 }}>
-              {timings.assistedMode.promptInstruction}
-            </div>
-
-            {stateName === 'ASSISTED_WAITING' && !context.assistedTimedOut && (
-              <div style={{ fontSize: 20, opacity: 0.85, marginTop: 14 }}>
-                {context.assistedPausedByCamera
-                  ? 'Waiting for camera to see eyes again…'
-                  : `Waiting for long blink (700–3000 ms) · ${assistedRemainingSec} s remaining`}
-              </div>
-            )}
-
-            {context.assistedTimedOut && (
-              <div
-                style={{
-                  marginTop: 18,
-                  padding: '14px 18px',
-                  borderRadius: 14,
-                  background: 'rgba(251, 191, 36, 0.14)',
-                  border: '2px solid var(--patient-highlight)'
-                }}
-              >
-                <div style={{ fontSize: 26, fontWeight: 700, color: 'var(--patient-highlight)' }}>
-                  NO ANSWER
-                </div>
-                <div style={{ fontSize: 16, opacity: 0.9, marginTop: 4 }}>
-                  No long blink before timeout (never treated as &ldquo;no&rdquo;). Caregiver options:
-                </div>
-                <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 12, flexWrap: 'wrap' }}>
-                  <button className="patient-staff-btn" onClick={onAssistedRepeat}>
-                    Repeat Question
-                  </button>
-                  <button className="patient-staff-btn" onClick={onAssistedNext}>
-                    Next Question
-                  </button>
-                  <button className="patient-staff-btn" onClick={onStopAssisted}>
-                    Stop Assisted Mode
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {!context.assistedTimedOut && (
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 22, flexWrap: 'wrap' }}>
-                <button className="patient-staff-btn" onClick={onAssistedNext}>
-                  Caregiver: Next Question
-                </button>
-                <button className="patient-staff-btn" onClick={onStopAssisted}>
-                  Stop Assisted Mode
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {stateName === 'ASSISTED_CONFIRM' && context.pendingRequest && (
-          <div className="patient-center-card" style={{ maxWidth: 760, width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-              <span className="status-chip ok">Assisted Mode · Confirm</span>
-              {context.assistedPausedByCamera && (
-                <span className="status-chip urgent">
-                  <AlertTriangle size={15} /> Camera cannot see eyes — Paused
-                </span>
-              )}
-            </div>
-
-            <MenuIcon name={assistedQuestion.icon as any} size={76} />
-
-            <div style={{ fontSize: 42, fontWeight: 700, color: 'var(--patient-highlight)', marginTop: 12 }}>
-              Send this? ({context.pendingRequest.displaySummary})
-            </div>
-            <div style={{ fontSize: 26, marginTop: 14 }}>
-              Close eyes until beep = <strong>YES, SEND</strong>
-            </div>
-            <div style={{ fontSize: 20, opacity: 0.85, marginTop: 10 }}>
-              {context.assistedPausedByCamera
-                ? 'Paused while eyes are not visible'
-                : `Timeout in ${confirmRemainingSec} s`}
-            </div>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 22, flexWrap: 'wrap' }}>
-              <button className="patient-console-btn" onClick={onAssistedCaregiverConfirm}>
-                Caregiver: Confirm &amp; Send
-              </button>
-              <button className="patient-staff-btn" onClick={onAssistedCancel}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-
         {stateName === 'TRACKING' && context.activeRequest && (
           <div className={`patient-center-card ${context.activeRequest.status === 'NOT_DELIVERED' ? 'urgent-border' : ''}`}>
             <div
@@ -627,28 +460,12 @@ export const PatientView: React.FC<PatientViewProps> = ({
                     : 'Server offline — retrying automatically.'}
             </div>
             <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
-              {isAssisted ? (
-                <>
-                  <button className="patient-staff-btn" onClick={onAssistedNext}>
-                    Next Assisted Question
-                  </button>
-                  <button className="patient-staff-btn" onClick={onAssistedRepeat}>
-                    Repeat Question
-                  </button>
-                  <button className="patient-staff-btn" onClick={onStopAssisted}>
-                    Stop Assisted Mode
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button className="patient-urgent-btn" onClick={onTriggerHelp}>
-                    <AlertTriangle size={24} /> HELP
-                  </button>
-                  <button className="patient-staff-btn" onClick={onRestartScanning}>
-                    Double blink to open menu / call Help
-                  </button>
-                </>
-              )}
+              <button className="patient-urgent-btn" onClick={onTriggerHelp}>
+                <AlertTriangle size={24} /> HELP
+              </button>
+              <button className="patient-staff-btn" onClick={onRestartScanning}>
+                Double blink to open menu / call Help
+              </button>
             </div>
           </div>
         )}
