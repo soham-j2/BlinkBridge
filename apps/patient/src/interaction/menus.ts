@@ -2,6 +2,7 @@ import type { CareMode, RequestPriority } from '@blinkbridge/shared';
 
 export type MenuId =
   | 'root'
+  | 'watch_root'
   | 'yes_no'
   | 'needs'
   | 'pain_location'
@@ -50,6 +51,10 @@ export const MENUS: Record<MenuId, MenuItem[]> = {
     { id: 'pain', label: 'Pain', spokenLabel: 'Pain', icon: 'activity', kind: 'submenu', nextMenu: 'pain_location' },
     { id: 'home', label: 'Home Control', spokenLabel: 'Home control', icon: 'home', kind: 'submenu', nextMenu: 'home' },
     { id: 'rest', label: 'Rest', spokenLabel: 'Rest', icon: 'moon', kind: 'rest' }
+  ],
+  watch_root: [
+    { id: 'yes_no', label: 'Yes / No', spokenLabel: 'Yes or No', icon: 'message', kind: 'submenu', nextMenu: 'yes_no' },
+    { id: 'needs', label: 'Needs', spokenLabel: 'Needs', icon: 'heart', kind: 'submenu', nextMenu: 'needs' }
   ],
   yes_no: [
     { id: 'yes', label: 'Yes', spokenLabel: 'Yes', icon: 'check', kind: 'request', category: 'yes_no', detail: 'yes' },

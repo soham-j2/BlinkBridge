@@ -45,6 +45,18 @@
     "tempHoldMs": 120000,
     "manualOverrideMs": 1800000,
     "commandAckTimeoutMs": 4000
+  },
+  "watchMode": {
+    "eyesOpenMs": 3000,
+    "headMoveHoldMs": 1000,
+    "headMoveYawDeltaDeg": 8,
+    "headMovePitchDeltaDeg": 8,
+    "headMoveCenterDelta": 0.04,
+    "alertCooldownMs": 120000,
+    "maxPromptRepeats": 3,
+    "promptWaitMs": 8000,
+    "requiredLongBlinks": 2,
+    "promptText": "BlinkBridge is ready. Close your eyes until the beep, twice, to open Yes or No and needs."
   }
 }
 

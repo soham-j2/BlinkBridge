@@ -10,6 +10,7 @@ import { SimulatedRoomGateway } from './iot/simulatedGateway';
 import { DeliveryTracker } from './network/deliveryTracker';
 import { usePatientSocket } from './network/usePatientSocket';
 import { useBlinkEngine } from './vision/useBlinkEngine';
+import { WatchActivityDetector } from './vision/watchDetector';
 
 export function App() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -35,12 +36,18 @@ export function App() {
     stopCamera,
     enableSimulatedMode,
     setSimulatedClosed,
+    setSimulatedHeadMove,
     runCalibration
   } = useBlinkEngine(videoRef, {
     onClosureStart: () => send({ type: 'CLOSURE_START' }),
     onClosureDiscarded: () => send({ type: 'CLOSURE_DISCARDED' }),
     onBlink: (blink) => send({ type: 'BLINK', blink })
   });
+
+  const watchDetectorRef = useRef<WatchActivityDetector | null>(null);
+  if (!watchDetectorRef.current) {
+    watchDetectorRef.current = new WatchActivityDetector();
+  }
 
   const stateName = String(snapshot.value);
   const isSetup = stateName === 'SETUP' || stateName === 'CALIBRATE';
@@ -63,13 +70,17 @@ export function App() {
   useEffect(() => {
     const gw = gatewayRef.current!;
     const req = snapshot.context.activeRequest;
+    // No automatic home control while Watch Mode is active
     const priority1Active =
+      !snapshot.context.watchModeEnabled &&
       snapshot.context.careMode === 'home' &&
       Boolean(req && req.priority === 1 && req.status !== 'DONE');
 
     gw.notifyPatientContext({
-      isAwake: stateName === 'SCANNING' || stateName === 'CONFIRM' || stateName === 'TRACKING',
-      isResting: stateName === 'RESTING',
+      isAwake:
+        !snapshot.context.watchModeEnabled &&
+        (stateName === 'SCANNING' || stateName === 'CONFIRM' || stateName === 'TRACKING'),
+      isResting: snapshot.context.watchModeEnabled || stateName === 'RESTING',
       priority1Active
     });
 
@@ -89,7 +100,7 @@ export function App() {
     }
   }, [stateName, snapshot.context.careMode, snapshot.context.activeRequest, snapshot.context.lastIotCommand]);
 
-  const { connected: serverConnected, sendRequest } = usePatientSocket({
+  const { connected: serverConnected, sendRequest, sendWatchAlert } = usePatientSocket({
     bedId: snapshot.context.bedId,
     careMode: snapshot.context.careMode,
     cameraOk: engine.cameraActive || engine.simulatedMode,
@@ -209,6 +220,140 @@ export function App() {
     return () => window.clearInterval(id);
   }, [stateName, send]);
 
+  // Watch Mode: camera-lost pause & responder warning + activity detection
+  const lastWatchCamLostRef = useRef(false);
+  const lastWatchPhaseSentRef = useRef<string | null>(null);
+  const engineWatchRef = useRef(engine);
+  engineWatchRef.current = engine;
+
+  useEffect(() => {
+    if (stateName !== 'WATCH') {
+      watchDetectorRef.current?.resetAll();
+      lastWatchCamLostRef.current = false;
+      return;
+    }
+
+    const id = window.setInterval(() => {
+      const eng = engineWatchRef.current;
+      const cameraLost =
+        !eng.simulatedMode &&
+        (!eng.cameraActive || !eng.faceDetected || eng.faceLostWarning);
+
+      if (cameraLost !== lastWatchCamLostRef.current) {
+        lastWatchCamLostRef.current = cameraLost;
+        send({ type: cameraLost ? 'WATCH_CAMERA_LOST' : 'WATCH_CAMERA_OK' });
+        if (cameraLost) {
+          sendWatchAlert({
+            v: 1,
+            type: 'watch_alert',
+            bedId: snapshot.context.bedId,
+            careMode: snapshot.context.careMode,
+            event: 'camera_lost',
+            message: 'Camera lost — please check patient camera',
+            timestamp: Date.now()
+          });
+        }
+      }
+
+      if (cameraLost) {
+        watchDetectorRef.current?.reset();
+        return;
+      }
+
+      const out = watchDetectorRef.current!.update({
+        timestampMs: Date.now(),
+        faceDetected: eng.simulatedMode ? true : eng.faceDetected,
+        isClosed: eng.isClosed,
+        yawDeg: eng.yawDeg,
+        pitchDeg: eng.pitchDeg,
+        faceCenter: eng.faceCenter,
+        simulatedHeadMoved: eng.simulatedHeadMoved
+      });
+
+      if (out.activityDetected) {
+        send({ type: 'WATCH_ACTIVITY_DETECTED' });
+        sendWatchAlert({
+          v: 1,
+          type: 'watch_alert',
+          bedId: snapshot.context.bedId,
+          careMode: snapshot.context.careMode,
+          event: 'activity_detected',
+          message: 'Activity detected, please check the patient',
+          timestamp: Date.now()
+        });
+      }
+    }, 200);
+
+    return () => window.clearInterval(id);
+  }, [stateName, snapshot.context.bedId, snapshot.context.careMode, send, sendWatchAlert]);
+
+  // Watch Mode: repeat spoken prompt up to 3 times, otherwise record "no answer"
+  useEffect(() => {
+    if (
+      stateName !== 'WATCH' ||
+      snapshot.context.watchPhase !== 'prompting' ||
+      snapshot.context.watchPausedByCamera
+    ) {
+      return;
+    }
+
+    const id = window.setTimeout(() => {
+      if (snapshot.context.watchPromptCount < timings.watchMode.maxPromptRepeats) {
+        send({ type: 'WATCH_PROMPT_RETRY' });
+      } else {
+        send({ type: 'WATCH_NO_ANSWER' });
+        sendWatchAlert({
+          v: 1,
+          type: 'watch_alert',
+          bedId: snapshot.context.bedId,
+          careMode: snapshot.context.careMode,
+          event: 'no_answer',
+          message: 'Watch Mode: no answer after 3 prompts',
+          timestamp: Date.now()
+        });
+      }
+    }, timings.watchMode.promptWaitMs);
+
+    return () => window.clearTimeout(id);
+  }, [
+    stateName,
+    snapshot.context.watchPhase,
+    snapshot.context.watchPromptCount,
+    snapshot.context.watchPausedByCamera,
+    snapshot.context.bedId,
+    snapshot.context.careMode,
+    send,
+    sendWatchAlert
+  ]);
+
+  // Watch Mode: notify responder when 2 long blinks open Yes/No & Needs
+  useEffect(() => {
+    if (
+      snapshot.context.watchModeEnabled &&
+      snapshot.context.watchPhase === 'response_seen' &&
+      lastWatchPhaseSentRef.current !== 'response_seen'
+    ) {
+      lastWatchPhaseSentRef.current = 'response_seen';
+      sendWatchAlert({
+        v: 1,
+        type: 'watch_alert',
+        bedId: snapshot.context.bedId,
+        careMode: snapshot.context.careMode,
+        event: 'response_seen',
+        message: 'Response seen, staff to confirm',
+        timestamp: Date.now()
+      });
+    } else if (snapshot.context.watchPhase !== 'response_seen') {
+      lastWatchPhaseSentRef.current = null;
+    }
+  }, [
+    snapshot.context.watchModeEnabled,
+    snapshot.context.watchPhase,
+    snapshot.context.bedId,
+    snapshot.context.careMode,
+    sendWatchAlert
+  ]);
+
   const handleRunCalibration = async () => {
     const res = await runCalibration();
     if (res?.ok && stateName === 'CALIBRATE') {
@@ -249,6 +394,7 @@ export function App() {
           onRunCalibration={() => void handleRunCalibration()}
           onEnterTutorial={() => send({ type: 'OPEN_GUIDE' })}
           onEnterPatient={() => send({ type: 'SKIP_TUTORIAL' })}
+          onEnterWatchMode={() => send({ type: 'ENABLE_WATCH_MODE' })}
         />
       ) : (
         <PatientView
@@ -270,7 +416,10 @@ export function App() {
           onOpenGuide={() => send({ type: 'OPEN_GUIDE' })}
           onRestartScanning={() => send({ type: 'RESTART_SCANNING' })}
           onTriggerHelp={() => send({ type: 'TRIGGER_HELP' })}
+          onEnableWatchMode={() => send({ type: 'ENABLE_WATCH_MODE' })}
+          onDisableWatchMode={() => send({ type: 'DISABLE_WATCH_MODE' })}
           onSetSimulatedClosed={setSimulatedClosed}
+          onSetSimulatedHeadMove={setSimulatedHeadMove}
         />
       )}
     </>

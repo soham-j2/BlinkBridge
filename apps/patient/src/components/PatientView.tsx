@@ -50,7 +50,10 @@ interface PatientViewProps {
   onOpenGuide: () => void;
   onRestartScanning: () => void;
   onTriggerHelp: () => void;
+  onEnableWatchMode: () => void;
+  onDisableWatchMode: () => void;
   onSetSimulatedClosed: (closed: boolean) => void;
+  onSetSimulatedHeadMove: (moved: boolean) => void;
 }
 
 export const PatientView: React.FC<PatientViewProps> = ({
@@ -72,7 +75,10 @@ export const PatientView: React.FC<PatientViewProps> = ({
   onOpenGuide,
   onRestartScanning,
   onTriggerHelp,
-  onSetSimulatedClosed
+  onEnableWatchMode,
+  onDisableWatchMode,
+  onSetSimulatedClosed,
+  onSetSimulatedHeadMove
 }) => {
   const [mode, setMode] = useState<PatientDisplayMode>('pictures_voice');
   const [lang, setLang] = useState<AppLang>(() => getSavedLang());
@@ -100,6 +106,20 @@ export const PatientView: React.FC<PatientViewProps> = ({
   const localizedHighlighted = highlightedItem
     ? getLocalizedMenuText(highlightedItem.id, lang, highlightedItem.label, highlightedItem.spokenLabel)
     : null;
+
+  // Speak Watch Mode prompt up to 3 times when activity is detected
+  const lastWatchSpokenRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (stateName === 'WATCH' && context.watchPhase === 'prompting' && !context.watchPausedByCamera) {
+      const key = `watch:${context.watchPromptCount}`;
+      if (lastWatchSpokenRef.current !== key) {
+        lastWatchSpokenRef.current = key;
+        speakText(timings.watchMode.promptText, { muted, lang: 'en' });
+      }
+    } else if (stateName !== 'WATCH' || context.watchPhase !== 'prompting') {
+      lastWatchSpokenRef.current = null;
+    }
+  }, [stateName, context.watchPhase, context.watchPromptCount, context.watchPausedByCamera, muted]);
 
   // Speak screen guidance once per state/requestId+status; in SCANNING, speak only when the
   // highlighted card actually changes so audio always matches what is on screen.
@@ -174,6 +194,14 @@ export const PatientView: React.FC<PatientViewProps> = ({
           </div>
 
           <div className="status-controls">
+            <button
+              className={`patient-staff-btn ${context.watchModeEnabled ? 'sim' : ''}`}
+              onClick={context.watchModeEnabled ? onDisableWatchMode : onEnableWatchMode}
+              title="Staff / Family only: Toggle Watch Mode"
+            >
+              {context.watchModeEnabled ? 'Watch Mode: On' : 'Watch Mode: Off'}
+            </button>
+
             {engine.simulatedMode && (
               <button
                 className="patient-staff-btn sim"
@@ -325,6 +353,77 @@ export const PatientView: React.FC<PatientViewProps> = ({
           </div>
         )}
 
+        {stateName === 'WATCH' && (
+          <div className="patient-center-card" style={{ maxWidth: 780, width: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+              <span className="status-chip ok">Watch Mode (Staff / Family)</span>
+              {context.watchPausedByCamera && (
+                <span className="status-chip urgent">
+                  <AlertTriangle size={15} /> Camera lost — check patient camera
+                </span>
+              )}
+            </div>
+
+            {context.watchPhase === 'monitoring' && (
+              <>
+                <Eye size={72} style={{ color: 'var(--patient-highlight)' }} />
+                <div style={{ fontSize: 38, fontWeight: 700, marginTop: 14 }}>
+                  Watching for eyes open (3 s) or head movement (1 s)
+                </div>
+                <div style={{ fontSize: 20, opacity: 0.85, marginTop: 10 }}>
+                  Alerts at most once every 2 minutes. No automatic home control.
+                </div>
+              </>
+            )}
+
+            {context.watchPhase === 'prompting' && (
+              <>
+                <Volume2 size={72} style={{ color: 'var(--patient-highlight)' }} />
+                <div style={{ fontSize: 34, fontWeight: 700, marginTop: 14, color: 'var(--patient-highlight)' }}>
+                  Activity detected, please check the patient
+                </div>
+                <div style={{ fontSize: 24, marginTop: 12 }}>
+                  {timings.watchMode.promptText}
+                </div>
+                <div style={{ fontSize: 19, opacity: 0.85, marginTop: 10 }}>
+                  Prompt {context.watchPromptCount} / {timings.watchMode.maxPromptRepeats} · Long blinks:{' '}
+                  {context.watchLongBlinkCount} / {timings.watchMode.requiredLongBlinks}
+                </div>
+              </>
+            )}
+
+            {context.watchPhase === 'no_answer' && (
+              <>
+                <AlertTriangle size={72} style={{ color: 'var(--patient-highlight)' }} />
+                <div style={{ fontSize: 38, fontWeight: 700, marginTop: 14, color: 'var(--patient-highlight)' }}>
+                  Recorded: no answer
+                </div>
+                <div style={{ fontSize: 20, opacity: 0.85, marginTop: 10 }}>
+                  Spoken prompt repeated 3 times with no response. Monitoring continues.
+                </div>
+              </>
+            )}
+
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 22, flexWrap: 'wrap' }}>
+              {engine.simulatedMode && (
+                <button
+                  className="patient-staff-btn sim"
+                  onMouseDown={() => onSetSimulatedHeadMove(true)}
+                  onMouseUp={() => onSetSimulatedHeadMove(false)}
+                  onMouseLeave={() => onSetSimulatedHeadMove(false)}
+                  onTouchStart={() => onSetSimulatedHeadMove(true)}
+                  onTouchEnd={() => onSetSimulatedHeadMove(false)}
+                >
+                  Hold Head Movement (SIMULATED)
+                </button>
+              )}
+              <button className="patient-staff-btn" onClick={onDisableWatchMode}>
+                Staff: Exit Watch Mode
+              </button>
+            </div>
+          </div>
+        )}
+
         {stateName === 'RESTING' && (
           <div className="patient-resting-box">
             <div className="resting-title">Blink 2 times to start</div>
@@ -339,6 +438,14 @@ export const PatientView: React.FC<PatientViewProps> = ({
 
         {stateName === 'SCANNING' && (
           <div style={{ width: '100%', maxWidth: 1120 }}>
+            {context.watchModeEnabled && context.watchLabel && (
+              <div
+                className="status-chip ok"
+                style={{ marginBottom: 12, fontSize: 16, padding: '8px 16px' }}
+              >
+                {context.watchLabel}
+              </div>
+            )}
             <div className="scanning-header">
               <span>
                 {context.menuId === 'pain_severity' && context.selectedPainLocation

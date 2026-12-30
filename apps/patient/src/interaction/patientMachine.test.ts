@@ -281,5 +281,38 @@ describe('patientMachine', () => {
     actor.send({ type: 'BLINK', blink: makeBlink('LONG') });
     expect(actor.getSnapshot().context.menuId).toBe('hospital_comfort');
   });
+
+  it('supports Watch Mode prompt retries, no answer, and 2 long blinks opening Yes/No & Needs', () => {
+    const actor = createActor(patientMachine).start();
+    actor.send({ type: 'SKIP_TUTORIAL' });
+    actor.send({ type: 'ENABLE_WATCH_MODE' });
+    expect(actor.getSnapshot().value).toBe('WATCH');
+    expect(actor.getSnapshot().context.watchModeEnabled).toBe(true);
+
+    // Activity detected -> prompting 1/3, retries up to 3, then no answer
+    actor.send({ type: 'WATCH_ACTIVITY_DETECTED' });
+    expect(actor.getSnapshot().context.watchPhase).toBe('prompting');
+    expect(actor.getSnapshot().context.watchPromptCount).toBe(1);
+
+    actor.send({ type: 'WATCH_PROMPT_RETRY' });
+    actor.send({ type: 'WATCH_PROMPT_RETRY' });
+    expect(actor.getSnapshot().context.watchPromptCount).toBe(3);
+
+    actor.send({ type: 'WATCH_NO_ANSWER' });
+    expect(actor.getSnapshot().context.watchPhase).toBe('no_answer');
+    expect(actor.getSnapshot().context.watchLabel).toBe('no answer');
+
+    // New activity -> 2 correct long blinks open watch_root (Yes/No and Needs) with label
+    actor.send({ type: 'WATCH_ACTIVITY_DETECTED' });
+    expect(actor.getSnapshot().context.watchPhase).toBe('prompting');
+    actor.send({ type: 'BLINK', blink: makeBlink('LONG', 'w1') });
+    expect(actor.getSnapshot().value).toBe('WATCH');
+    expect(actor.getSnapshot().context.watchLongBlinkCount).toBe(1);
+
+    actor.send({ type: 'BLINK', blink: makeBlink('LONG', 'w2') });
+    expect(actor.getSnapshot().value).toBe('SCANNING');
+    expect(actor.getSnapshot().context.menuId).toBe('watch_root');
+    expect(actor.getSnapshot().context.watchLabel).toBe('Response seen, staff to confirm');
+  });
 });
 

@@ -103,6 +103,9 @@ export function App() {
   const [wsConnected, setWsConnected] = useState(false);
   const [requests, setRequests] = useState<NurseRequest[]>([]);
   const [deviceHealth, setDeviceHealth] = useState<BedHealth[]>([]);
+  const [watchAlerts, setWatchAlerts] = useState<
+    Array<{ id: string; bedId: string; event: string; message: string; timestamp: number }>
+  >([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [nowMs, setNowMs] = useState(Date.now());
@@ -174,6 +177,15 @@ export function App() {
               next[idx] = h;
               return next;
             });
+          } else if (msg.type === 'watch_alert') {
+            const entry = {
+              id: `${msg.timestamp ?? Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              bedId: String(msg.bedId ?? 'bed-1'),
+              event: String(msg.event ?? 'activity_detected'),
+              message: String(msg.message ?? 'Activity detected, please check the patient'),
+              timestamp: Number(msg.timestamp ?? Date.now())
+            };
+            setWatchAlerts((prev) => [entry, ...prev].slice(0, 5));
           }
         } catch {
           // ignore malformed messages
@@ -352,6 +364,48 @@ export function App() {
           </button>
         </div>
       </header>
+
+      {/* Watch Mode Alerts Banner */}
+      {watchAlerts.length > 0 && (
+        <section
+          aria-label="Watch mode alerts"
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}
+        >
+          {watchAlerts.map((al) => (
+            <div
+              key={al.id}
+              className="card"
+              style={{
+                padding: '12px 16px',
+                border: al.event === 'camera_lost' ? '2px solid #dc2626' : '2px solid #0d9488',
+                background: al.event === 'camera_lost' ? '#fef2f2' : '#f0fdfa',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <AlertTriangle size={18} color={al.event === 'camera_lost' ? '#dc2626' : '#0f766e'} />
+                <div>
+                  <strong>
+                    {isHome ? al.bedId.replace(/^bed-/i, 'ROOM ').toUpperCase() : al.bedId.toUpperCase()}
+                  </strong>
+                  {' — '}
+                  <span>{al.message}</span>
+                </div>
+              </div>
+              <button
+                className="btn btn-secondary"
+                style={{ padding: '4px 12px', fontSize: 13 }}
+                onClick={() => setWatchAlerts((prev) => prev.filter((x) => x.id !== al.id))}
+              >
+                Dismiss
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* Per-bed / per-room health strip */}
       <section className="health-strip" aria-label={isHome ? 'Room device health' : 'Per-bed device health'}>

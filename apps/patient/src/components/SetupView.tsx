@@ -32,6 +32,7 @@ interface SetupViewProps {
   onRunCalibration: () => void;
   onEnterTutorial: () => void;
   onEnterPatient: () => void;
+  onEnterWatchMode: () => void;
 }
 
 export const SetupView: React.FC<SetupViewProps> = ({
@@ -49,7 +50,8 @@ export const SetupView: React.FC<SetupViewProps> = ({
   onSetSimulatedClosed,
   onRunCalibration,
   onEnterTutorial,
-  onEnterPatient
+  onEnterPatient,
+  onEnterWatchMode
 }) => {
   const [hideFootage, setHideFootage] = useState(false);
   const signalPct = Math.min(100, Math.max(0, Math.round(engine.smoothedSignal * 100)));
@@ -154,6 +156,14 @@ export const SetupView: React.FC<SetupViewProps> = ({
               onClick={onEnterPatient}
             >
               <Eye size={18} /> Open Patient Screen
+            </button>
+            <button
+              className="btn btn-secondary"
+              style={{ padding: '12px 18px', fontSize: 15 }}
+              onClick={onEnterWatchMode}
+              title="Staff / Family only: Start Watch Mode"
+            >
+              Watch Mode
             </button>
             <a
               className="btn"

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { timings, type CareMode, type HeartbeatMessage, type RequestMessage, type RequestStatus } from '@blinkbridge/shared';
+import {
+  timings,
+  type CareMode,
+  type HeartbeatMessage,
+  type RequestMessage,
+  type RequestStatus,
+  type WatchAlertMessage
+} from '@blinkbridge/shared';
 
 interface UsePatientSocketOptions {
   bedId: string;
@@ -128,6 +135,15 @@ export function usePatientSocket({
     return false;
   }, []);
 
-  return { connected, sendRequest };
+  const sendWatchAlert = useCallback((alert: WatchAlertMessage) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(alert));
+      return true;
+    }
+    return false;
+  }, []);
+
+  return { connected, sendRequest, sendWatchAlert };
 }
 

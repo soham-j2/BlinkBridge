@@ -281,6 +281,29 @@ def test_demo_session_isolation_and_start_page(tmp_path: Path) -> None:
     assert [r["requestId"] for r in a_reqs] == ["req-judge-a"]
 
 
+def test_watch_mode_alert_routing(tmp_path: Path) -> None:
+    client = make_client(tmp_path)
+    with (
+        client.websocket_connect("/ws/console/hospital?session=s-watch") as ws_nurse,
+        client.websocket_connect("/ws/patient/bed-1?session=s-watch") as ws_patient,
+    ):
+        assert ws_nurse.receive_json()["type"] == "snapshot"
+        assert ws_patient.receive_json()["type"] == "restore"
+
+        ws_patient.send_json({
+            "v": 1,
+            "type": "watch_alert",
+            "bedId": "bed-1",
+            "careMode": "hospital",
+            "event": "activity_detected",
+            "message": "Activity detected, please check the patient",
+            "timestamp": int(time.time() * 1000),
+        })
+        alert = ws_nurse.receive_json()
+        assert alert["type"] == "watch_alert"
+        assert alert["message"] == "Activity detected, please check the patient"
+
+
 
 
 

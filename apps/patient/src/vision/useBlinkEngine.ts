@@ -32,6 +32,9 @@ export interface BlinkEngineState {
   headPoseOk: boolean;
   faceLostWarning: boolean;
   faceCenter: { x: number; y: number } | null;
+  yawDeg: number;
+  pitchDeg: number;
+  simulatedHeadMoved: boolean;
   rawSignal: number;
   smoothedSignal: number;
   isClosed: boolean;
@@ -94,6 +97,9 @@ export function useBlinkEngine(
     headPoseOk: true,
     faceLostWarning: false,
     faceCenter: null,
+    yawDeg: 0,
+    pitchDeg: 0,
+    simulatedHeadMoved: false,
     rawSignal: 0,
     smoothedSignal: 0,
     isClosed: false,
@@ -116,6 +122,7 @@ export function useBlinkEngine(
   const faceInvalidSinceRef = useRef<number | null>(null);
   const simulatedRef = useRef(false);
   const simHoldClosedRef = useRef(false);
+  const simHeadMoveRef = useRef(false);
 
   const calPhaseRef = useRef<CalibrationPhase>('idle');
   const openSamplesRef = useRef<number[]>([]);
@@ -123,7 +130,12 @@ export function useBlinkEngine(
   const callbacksRef = useRef<BlinkEngineCallbacks | undefined>(callbacks);
   callbacksRef.current = callbacks;
 
-  const processSample = useCallback((sample: RawEyeSample, faceCenter: { x: number; y: number } | null) => {
+  const processSample = useCallback((
+    sample: RawEyeSample,
+    faceCenter: { x: number; y: number } | null,
+    yawDeg = 0,
+    pitchDeg = 0
+  ) => {
     const now = sample.timestampMs;
 
     // Track FPS
@@ -186,6 +198,9 @@ export function useBlinkEngine(
       headPoseOk: sample.headPoseOk,
       faceLostWarning,
       faceCenter,
+      yawDeg,
+      pitchDeg,
+      simulatedHeadMoved: simHeadMoveRef.current,
       rawSignal: smoothed.rawMean,
       smoothedSignal: smoothed.smoothed,
       isClosed: segmenterRef.current.getIsClosed(),
@@ -219,7 +234,9 @@ export function useBlinkEngine(
             faceDetected: msg.faceDetected,
             headPoseOk: msg.headPoseOk
           },
-          msg.faceCenter
+          msg.faceCenter,
+          msg.yawDeg,
+          msg.pitchDeg
         );
       }
     };
@@ -408,6 +425,10 @@ export function useBlinkEngine(
     simHoldClosedRef.current = closed;
   }, []);
 
+  const setSimulatedHeadMove = useCallback((moved: boolean) => {
+    simHeadMoveRef.current = moved;
+  }, []);
+
   const runCalibration = useCallback(async (): Promise<CalibrationResult | null> => {
     openSamplesRef.current = [];
     closedSamplesRef.current = [];
@@ -456,6 +477,7 @@ export function useBlinkEngine(
     stopCamera,
     enableSimulatedMode,
     setSimulatedClosed,
+    setSimulatedHeadMove,
     runCalibration
   };
 }

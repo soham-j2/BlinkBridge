@@ -20,9 +20,17 @@ export interface PendingRequest {
   displaySummary: string;
 }
 
+export type WatchPhase = 'monitoring' | 'prompting' | 'response_seen' | 'no_answer';
+
 export interface PatientMachineContext {
   bedId: string;
   careMode: CareMode;
+  watchModeEnabled: boolean;
+  watchPhase: WatchPhase;
+  watchPromptCount: number;
+  watchLongBlinkCount: number;
+  watchPausedByCamera: boolean;
+  watchLabel: string | null;
   menuId: MenuId;
   highlightedIndex: number;
   roundCount: number;
@@ -56,7 +64,14 @@ export type PatientMachineEvent =
   | { type: 'HELP_COUNTDOWN_DONE' }
   | { type: 'REQUEST_STATUS_UPDATE'; requestId: string; status: RequestStatus; nurseReply?: string }
   | { type: 'RESTART_SCANNING' }
-  | { type: 'TRIGGER_HELP' };
+  | { type: 'TRIGGER_HELP' }
+  | { type: 'ENABLE_WATCH_MODE' }
+  | { type: 'DISABLE_WATCH_MODE' }
+  | { type: 'WATCH_ACTIVITY_DETECTED' }
+  | { type: 'WATCH_PROMPT_RETRY' }
+  | { type: 'WATCH_NO_ANSWER' }
+  | { type: 'WATCH_CAMERA_LOST' }
+  | { type: 'WATCH_CAMERA_OK' };
 
 function createUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -137,6 +152,12 @@ export const patientMachine = setup({
   context: {
     bedId: 'bed-1',
     careMode: 'hospital',
+    watchModeEnabled: false,
+    watchPhase: 'monitoring',
+    watchPromptCount: 0,
+    watchLongBlinkCount: 0,
+    watchPausedByCamera: false,
+    watchLabel: null,
     menuId: 'root',
     highlightedIndex: 0,
     roundCount: 0,
@@ -177,9 +198,41 @@ export const patientMachine = setup({
         nurseReply: ({ context, event }) => event.nurseReply ?? context.nurseReply
       })
     },
-    GO_SETUP: { target: '.SETUP' },
+    GO_SETUP: {
+      target: '.SETUP',
+      actions: assign({
+        watchModeEnabled: false,
+        watchPhase: 'monitoring',
+        watchPromptCount: 0,
+        watchLongBlinkCount: 0,
+        watchPausedByCamera: false,
+        watchLabel: null
+      })
+    },
     GO_CALIBRATE: { target: '.CALIBRATE' },
-    OPEN_GUIDE: { target: '.TUTORIAL' }
+    OPEN_GUIDE: { target: '.TUTORIAL' },
+    ENABLE_WATCH_MODE: {
+      target: '.WATCH',
+      actions: assign({
+        watchModeEnabled: true,
+        watchPhase: 'monitoring',
+        watchPromptCount: 0,
+        watchLongBlinkCount: 0,
+        watchPausedByCamera: false,
+        watchLabel: null
+      })
+    },
+    DISABLE_WATCH_MODE: {
+      target: '.RESTING',
+      actions: assign({
+        watchModeEnabled: false,
+        watchPhase: 'monitoring',
+        watchPromptCount: 0,
+        watchLongBlinkCount: 0,
+        watchPausedByCamera: false,
+        watchLabel: null
+      })
+    }
   },
   states: {
     SETUP: {
@@ -543,6 +596,89 @@ export const patientMachine = setup({
             roundCount: 0
           })
         }
+      }
+    },
+    WATCH: {
+      on: {
+        WATCH_CAMERA_LOST: {
+          actions: assign({ watchPausedByCamera: true })
+        },
+        WATCH_CAMERA_OK: {
+          actions: assign({ watchPausedByCamera: false })
+        },
+        WATCH_ACTIVITY_DETECTED: {
+          guard: ({ context }) => !context.watchPausedByCamera && context.watchPhase !== 'prompting',
+          actions: assign({
+            watchPhase: 'prompting',
+            watchPromptCount: 1,
+            watchLongBlinkCount: 0,
+            watchLabel: 'Activity detected, please check the patient'
+          })
+        },
+        WATCH_PROMPT_RETRY: {
+          guard: ({ context }) =>
+            !context.watchPausedByCamera &&
+            context.watchPhase === 'prompting' &&
+            context.watchPromptCount < timings.watchMode.maxPromptRepeats,
+          actions: assign({
+            watchPromptCount: ({ context }) => context.watchPromptCount + 1
+          })
+        },
+        WATCH_NO_ANSWER: {
+          guard: ({ context }) => !context.watchPausedByCamera && context.watchPhase === 'prompting',
+          actions: assign({
+            watchPhase: 'no_answer',
+            watchLongBlinkCount: 0,
+            watchLabel: 'no answer'
+          })
+        },
+        BLINK: [
+          {
+            // Two correct long blinks (700-3000 ms) open Yes/No and Needs labelled "Response seen, staff to confirm"
+            guard: ({ context, event }) =>
+              !context.watchPausedByCamera &&
+              context.watchPhase === 'prompting' &&
+              event.type === 'BLINK' &&
+              event.blink.classification === 'LONG' &&
+              context.watchLongBlinkCount + 1 >= timings.watchMode.requiredLongBlinks,
+            target: 'SCANNING',
+            actions: assign({
+              watchPhase: 'response_seen',
+              watchLongBlinkCount: timings.watchMode.requiredLongBlinks,
+              watchLabel: 'Response seen, staff to confirm',
+              menuId: 'watch_root',
+              highlightedIndex: 0,
+              roundCount: 0
+            })
+          },
+          {
+            guard: ({ context, event }) =>
+              !context.watchPausedByCamera &&
+              context.watchPhase === 'prompting' &&
+              event.type === 'BLINK' &&
+              event.blink.classification === 'LONG',
+            actions: assign({
+              watchLongBlinkCount: ({ context }) => context.watchLongBlinkCount + 1
+            })
+          },
+          {
+            // DOUBLE_LONG counts as 2 long blinks if it occurs during Watch Mode prompting
+            guard: ({ context, event }) =>
+              !context.watchPausedByCamera &&
+              context.watchPhase === 'prompting' &&
+              event.type === 'BLINK' &&
+              event.blink.classification === 'DOUBLE_LONG',
+            target: 'SCANNING',
+            actions: assign({
+              watchPhase: 'response_seen',
+              watchLongBlinkCount: timings.watchMode.requiredLongBlinks,
+              watchLabel: 'Response seen, staff to confirm',
+              menuId: 'watch_root',
+              highlightedIndex: 0,
+              roundCount: 0
+            })
+          }
+        ]
       }
     }
   }

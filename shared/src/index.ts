@@ -5,6 +5,22 @@ export type TimingsConfig = typeof timings;
 
 export type CareMode = 'hospital' | 'home';
 
+export type WatchEventKind =
+  | 'activity_detected'
+  | 'response_seen'
+  | 'no_answer'
+  | 'camera_lost';
+
+export interface WatchAlertMessage {
+  v: 1;
+  type: 'watch_alert';
+  bedId: string;
+  careMode: CareMode;
+  event: WatchEventKind;
+  message: string;
+  timestamp: number;
+}
+
 export type RequestStatus =
   | 'QUEUED'
   | 'SENT'

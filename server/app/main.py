@@ -362,6 +362,22 @@ def create_app(db_path=DB_PATH, timings: dict[str, Any] = TIMINGS) -> FastAPI:
                             "health": serialize_health(health_row),
                         },
                     )
+
+                elif msg_type == "watch_alert":
+                    care_mode = data.get("careMode", "hospital")
+                    if care_mode in ("hospital", "home"):
+                        await manager.broadcast_console(
+                            session,
+                            care_mode,
+                            {
+                                "type": "watch_alert",
+                                "bedId": data.get("bedId", bed_id),
+                                "careMode": care_mode,
+                                "event": data.get("event", "activity_detected"),
+                                "message": data.get("message", "Activity detected, please check the patient"),
+                                "timestamp": data.get("timestamp", int(time.time() * 1000)),
+                            },
+                        )
         except WebSocketDisconnect:
             manager.disconnect_patient(session, bed_id, ws)
 
