@@ -157,14 +157,6 @@ export const SetupView: React.FC<SetupViewProps> = ({
             >
               <Eye size={18} /> Open Patient Screen
             </button>
-            <button
-              className="btn btn-secondary"
-              style={{ padding: '12px 18px', fontSize: 15 }}
-              onClick={onEnterWatchMode}
-              title="Staff / Family only: Start Watch Mode"
-            >
-              Watch Mode
-            </button>
             <a
               className="btn"
               style={{
@@ -188,6 +180,41 @@ export const SetupView: React.FC<SetupViewProps> = ({
             </a>
           </div>
         </div>
+      </section>
+
+      {/* Dedicated Watch Mode Card (Staff / Family only) */}
+      <section
+        className="card"
+        style={{
+          marginBottom: 18,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 16,
+          background: '#fafafa'
+        }}
+        aria-label="Watch Mode"
+      >
+        <div style={{ flex: '1 1 420px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <strong style={{ fontSize: 16 }}>Watch Mode</strong>
+            <span className="pill pill-neutral">Staff / Family Only</span>
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--setup-muted)', lineHeight: 1.45 }}>
+            Used when a caregiver steps away. Monitors one tracked face for{' '}
+            <strong>eyes staying open (3 s)</strong> or <strong>head movement held (1 s)</strong>, alerts the{' '}
+            {careMode === 'home' ? 'Family' : 'Nurse'} console at most once every 2 minutes, and repeats a spoken
+            prompt up to 3 times so 2 long blinks open Yes/No and Needs. Automatic home control stays off.
+          </div>
+        </div>
+        <button
+          className="btn btn-secondary"
+          style={{ padding: '12px 20px', fontSize: 15, borderColor: '#18181b' }}
+          onClick={onEnterWatchMode}
+        >
+          <Eye size={17} /> Start Watch Mode
+        </button>
       </section>
 
       <div className="setup-grid">

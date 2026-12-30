@@ -435,7 +435,11 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
                   : 'How BlinkBridge Works'}
             </h1>
             <div style={{ fontSize: 13, color: 'var(--setup-muted)' }}>
-              {isHome ? 'Home Mode (Family)' : 'Hospital Mode (Nurse)'} · Animated Guide
+              {lang === 'hi'
+                ? `${isHome ? 'होम मोड (परिवार)' : 'अस्पताल मोड (नर्स)'} · एनिमेटेड गाइड`
+                : lang === 'mr'
+                  ? `${isHome ? 'होम मोड (कुटुंब)' : 'हॉस्पिटल मोड (नर्स)'} · अॅनिमेटेड मार्गदर्शक`
+                  : `${isHome ? 'Home Mode (Family)' : 'Hospital Mode (Nurse)'} · Animated Guide`}
             </div>
           </div>
         </button>
@@ -447,10 +451,18 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
             value={profile}
             onChange={(e) => setProfile(e.target.value as GuideProfile)}
           >
-            <option value="standard">Standard View</option>
-            <option value="pictures">Pictures + Voice</option>
-            <option value="large_text">Large Text</option>
-            <option value="single_card">Low Vision (Single Card)</option>
+            <option value="standard">
+              {lang === 'hi' ? 'सामान्य दृश्य' : lang === 'mr' ? 'सामान्य दृश्य' : 'Standard View'}
+            </option>
+            <option value="pictures">
+              {lang === 'hi' ? 'चित्र + आवाज़' : lang === 'mr' ? 'चित्रे + आवाज' : 'Pictures + Voice'}
+            </option>
+            <option value="large_text">
+              {lang === 'hi' ? 'बड़ा टेक्स्ट' : lang === 'mr' ? 'मोठा मजकूर' : 'Large Text'}
+            </option>
+            <option value="single_card">
+              {lang === 'hi' ? 'कम दृष्टि (सिंगल कार्ड)' : lang === 'mr' ? 'कमी दृष्टी (सिंगल कार्ड)' : 'Low Vision (Single Card)'}
+            </option>
           </select>
 
           <select
@@ -480,7 +492,7 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
           </button>
 
           <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 13 }} onClick={onBackToSetup}>
-            Setup
+            {lang === 'hi' ? 'सेटअप' : lang === 'mr' ? 'सेटअप' : 'Setup'}
           </button>
 
           <button className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14, background: 'var(--setup-accent)' }} onClick={onStartUsing}>

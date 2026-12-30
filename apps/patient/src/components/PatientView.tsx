@@ -18,6 +18,7 @@ import {
   getLocalizedGuidance,
   getLocalizedMenuText,
   getSavedLang,
+  getUiStrings,
   LANG_LABELS,
   saveLang,
   type AppLang
@@ -93,6 +94,16 @@ export const PatientView: React.FC<PatientViewProps> = ({
   const items = getMenuItems(context.menuId, context.careMode);
   const highlightedItem = items[context.highlightedIndex] ?? items[0];
   const isHome = context.careMode === 'home';
+  const ui = getUiStrings(lang);
+  const responderName = isHome
+    ? lang === 'hi'
+      ? 'परिवार'
+      : lang === 'mr'
+        ? 'कुटुंब'
+        : 'family'
+    : lang === 'hi' || lang === 'mr'
+      ? 'नर्स'
+      : 'nurse';
 
   const guidance = getScreenGuidance({
     stateName,
@@ -189,7 +200,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
             </button>
 
             <span className="status-chip neutral">
-              Mode: {context.careMode === 'home' ? 'Home' : 'Hospital'}
+              {ui.modeLabel}: {context.careMode === 'home' ? ui.homeMode : ui.hospitalMode}
             </span>
           </div>
 
@@ -199,7 +210,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
               onClick={context.watchModeEnabled ? onDisableWatchMode : onEnableWatchMode}
               title="Staff / Family only: Toggle Watch Mode"
             >
-              {context.watchModeEnabled ? 'Watch Mode: On' : 'Watch Mode: Off'}
+              {context.watchModeEnabled ? ui.watchOn : ui.watchOff}
             </button>
 
             {engine.simulatedMode && (
@@ -211,16 +222,16 @@ export const PatientView: React.FC<PatientViewProps> = ({
                 onTouchStart={() => onSetSimulatedClosed(true)}
                 onTouchEnd={() => onSetSimulatedClosed(false)}
               >
-                <Eye size={16} /> Hold Blink (SIMULATED)
+                <Eye size={16} /> {ui.holdBlinkSim}
               </button>
             )}
 
             <button className="patient-staff-btn" onClick={onOpenGuide}>
-              How It Works
+              {ui.howItWorks}
             </button>
 
             <button className="patient-staff-btn" onClick={onGoSetup}>
-              <Settings size={15} /> Setup
+              <Settings size={15} /> {ui.setup}
             </button>
 
             <a
@@ -233,7 +244,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
               target="_blank"
               rel="noreferrer"
             >
-              {isHome ? 'Family Console' : 'Nurse Console'}
+              {isHome ? ui.familyConsole : ui.nurseConsole}
               <ExternalLink size={15} />
             </a>
           </div>
@@ -245,21 +256,24 @@ export const PatientView: React.FC<PatientViewProps> = ({
             <span className={`status-chip subtle ${engine.faceLostWarning ? 'urgent' : engine.cameraActive || engine.simulatedMode ? 'ok' : 'warn'}`}>
               <Camera size={14} />
               {engine.simulatedMode
-                ? 'Camera: SIMULATED'
+                ? ui.cameraSimulated
                 : engine.faceLostWarning
-                  ? 'Camera: Face lost (>3s)'
+                  ? ui.cameraFaceLost
                   : engine.cameraActive
-                    ? 'Camera: OK'
-                    : 'Camera: Off'}
+                    ? ui.cameraOk
+                    : ui.cameraOff}
             </span>
 
             <span className={`status-chip subtle ${serverConnected ? 'ok' : 'urgent'}`}>
               {serverConnected ? <Wifi size={14} /> : <WifiOff size={14} />}
-              {serverConnected ? 'Server: Connected' : 'Server: Offline'}
+              {serverConnected ? ui.serverConnected : ui.serverOffline}
             </span>
 
             <span className="status-chip subtle neutral">
-              Request: {context.activeRequest ? context.activeRequest.status : 'None'}
+              {ui.requestLabel}:{' '}
+              {context.activeRequest
+                ? (ui.statusLabels[context.activeRequest.status] ?? context.activeRequest.status)
+                : ui.requestNone}
             </span>
           </div>
 
@@ -287,9 +301,9 @@ export const PatientView: React.FC<PatientViewProps> = ({
               value={mode}
               onChange={(e) => setMode(e.target.value as PatientDisplayMode)}
             >
-              <option value="pictures_voice">Pictures + Voice</option>
-              <option value="large_card">Large Single Card</option>
-              <option value="audio_first">Audio-First</option>
+              <option value="pictures_voice">{ui.picturesVoice}</option>
+              <option value="large_card">{ui.largeCard}</option>
+              <option value="audio_first">{ui.audioFirst}</option>
             </select>
 
             <button
@@ -306,7 +320,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
               onClick={() => setReducedMotion((r) => !r)}
               title="Toggle reduced motion"
             >
-              {reducedMotion ? 'Motion: Off' : 'Motion: On'}
+              {reducedMotion ? ui.motionOff : ui.motionOn}
             </button>
 
             <button
@@ -315,7 +329,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
               title="Caregiver: Show or hide corner camera footage"
             >
               {showCameraPreview ? <Eye size={15} /> : <EyeOff size={15} />}
-              {showCameraPreview ? 'Hide Camera' : 'Show Camera'}
+              {showCameraPreview ? ui.hideCamera : ui.showCamera}
             </button>
 
             {isHome && (
@@ -324,7 +338,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
                 onClick={() => setShowRoomPanel((v) => !v)}
                 title="Show or hide SIMULATED Room IoT Panel"
               >
-                {showRoomPanel ? 'Room: On' : 'Room: Off'}
+                {showRoomPanel ? ui.roomOn : ui.roomOff}
               </button>
             )}
           </div>
@@ -426,12 +440,10 @@ export const PatientView: React.FC<PatientViewProps> = ({
 
         {stateName === 'RESTING' && (
           <div className="patient-resting-box">
-            <div className="resting-title">Blink 2 times to start</div>
-            <div className="resting-sub">
-              Close your eyes until the soft beep, open, and repeat once.
-            </div>
+            <div className="resting-title">{ui.restingTitle}</div>
+            <div className="resting-sub">{ui.restingSub}</div>
             <button className="patient-staff-btn" style={{ marginTop: 28 }} onClick={onRestartScanning}>
-              Staff: Wake Manually
+              {ui.staffWakeManually}
             </button>
           </div>
         )}
@@ -449,14 +461,21 @@ export const PatientView: React.FC<PatientViewProps> = ({
             <div className="scanning-header">
               <span>
                 {context.menuId === 'pain_severity' && context.selectedPainLocation
-                  ? `Pain (${context.selectedPainLocation}) — How bad?`
+                  ? ui.painHowBad(
+                      getLocalizedMenuText(
+                        context.selectedPainLocation === 'back' ? 'back_pain' : context.selectedPainLocation,
+                        lang,
+                        context.selectedPainLocation,
+                        context.selectedPainLocation
+                      ).label
+                    )
                   : context.menuId === 'root'
-                    ? 'Choose an option'
-                    : context.menuId.replace('_', ' ').toUpperCase()}
+                    ? ui.chooseOption
+                    : (ui.menuHeaders[context.menuId] ?? context.menuId.replace('_', ' ').toUpperCase())}
               </span>
               {context.isPaused && (
                 <span className="paused-pill">
-                  Eyes closed — holding selection ({Math.round(engine.closureElapsedMs)} ms / {timings.blink.beepAtMs} ms)
+                  {ui.holdingSelection(Math.round(engine.closureElapsedMs), timings.blink.beepAtMs)}
                 </span>
               )}
             </div>
@@ -505,7 +524,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
                     {localizedHighlighted.spoken}
                   </div>
                   <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
-                    Close eyes until the beep to select
+                    {ui.closeEyesSelect}
                   </div>
                 </div>
               )}
@@ -515,13 +534,13 @@ export const PatientView: React.FC<PatientViewProps> = ({
           {stateName === 'CONFIRM' && context.pendingRequest && (
             <div className="patient-center-card">
               <div style={{ fontSize: 42, fontWeight: 700, color: 'var(--patient-highlight)' }}>
-                Send {context.pendingRequest.displaySummary}?
+                {ui.sendConfirmTitle(context.pendingRequest.displaySummary)}
               </div>
               <div style={{ fontSize: 28, marginTop: 18 }}>
-                Close eyes until beep = <strong>YES</strong>
+                {ui.closeEyesYes}
               </div>
               <div style={{ fontSize: 22, opacity: 0.85, marginTop: 10 }}>
-                No blink within {confirmRemainingSec} s = Cancel
+                {ui.noBlinkCancel(confirmRemainingSec)}
               </div>
             </div>
           )}
@@ -530,10 +549,10 @@ export const PatientView: React.FC<PatientViewProps> = ({
             <div className="patient-center-card urgent-border">
               <AlertTriangle size={68} style={{ color: 'var(--patient-urgent)' }} />
               <div style={{ fontSize: 44, fontWeight: 700, marginTop: 14 }}>
-                Sending HELP in {helpCountdownSec} s
+                {ui.sendingHelpIn(helpCountdownSec)}
               </div>
               <div style={{ fontSize: 26, marginTop: 14 }}>
-                Close eyes until beep to CANCEL
+                {ui.closeEyesCancel}
               </div>
             </div>
           )}
@@ -550,28 +569,26 @@ export const PatientView: React.FC<PatientViewProps> = ({
                       : undefined
                 }
               >
-                {context.activeRequest.status === 'NOT_DELIVERED'
-                  ? 'NOT DELIVERED'
-                  : context.activeRequest.status}
+                {ui.statusLabels[context.activeRequest.status] ?? context.activeRequest.status}
               </div>
               <div style={{ fontSize: 38, fontWeight: 700, marginTop: 16 }}>
                 {context.pendingRequest?.displaySummary ?? context.activeRequest.detail}
               </div>
               <div style={{ fontSize: 22, opacity: 0.9, marginTop: 12 }}>
                 {context.activeRequest.status === 'NOT_DELIVERED'
-                  ? `Not delivered to ${isHome ? 'family' : 'nurse'} console — retrying automatically with same ID.`
+                  ? ui.notDeliveredDesc(responderName)
                   : context.nurseReply
-                    ? `${isHome ? 'Family' : 'Nurse'} reply: ${context.nurseReply}`
+                    ? ui.replyPrefix(responderName, context.nurseReply)
                     : serverConnected
-                      ? `Waiting for ${isHome ? 'family' : 'nurse'} acknowledgement…`
-                      : 'Server offline — retrying automatically.'}
+                      ? ui.waitingAck(responderName)
+                      : ui.serverOfflineRetry}
               </div>
               <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
                 <button className="patient-urgent-btn" onClick={onTriggerHelp}>
-                  <AlertTriangle size={24} /> HELP
+                  <AlertTriangle size={24} /> {ui.helpBtn}
                 </button>
                 <button className="patient-staff-btn" onClick={onRestartScanning}>
-                  Double blink to open menu / call Help
+                  {ui.doubleBlinkMenu}
                 </button>
               </div>
             </div>
