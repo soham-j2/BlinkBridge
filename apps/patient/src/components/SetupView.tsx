@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  ArrowLeft,
   Camera,
   CheckCircle2,
+  ChevronLeft,
   ExternalLink,
   Eye,
   EyeOff,
@@ -66,11 +66,12 @@ export const SetupView: React.FC<SetupViewProps> = ({
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ padding: '5px 11px', fontSize: 13 }}
+            style={{ padding: '6px 8px', borderRadius: 10 }}
             onClick={() => window.history.back()}
+            aria-label="Back"
             title="Back"
           >
-            <ArrowLeft size={14} /> Back
+            <ChevronLeft size={16} />
           </button>
 
           <a

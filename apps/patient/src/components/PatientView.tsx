@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   Camera,
+  ChevronLeft,
   ExternalLink,
   Eye,
   EyeOff,
@@ -187,11 +187,12 @@ export const PatientView: React.FC<PatientViewProps> = ({
             <button
               type="button"
               className="patient-staff-btn compact"
+              style={{ padding: '6px 8px' }}
               onClick={onGoSetup}
-              title="Back to Setup"
+              aria-label="Back"
+              title="Back"
             >
-              <ArrowLeft size={14} />
-              {lang === 'hi' ? 'वापस' : lang === 'mr' ? 'मागे' : 'Back'}
+              <ChevronLeft size={16} />
             </button>
 
             <button

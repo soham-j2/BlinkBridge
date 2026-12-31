@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  ArrowLeft,
   Bell,
   CameraOff,
   CheckCircle2,
@@ -411,12 +410,12 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ padding: '5px 11px', fontSize: 13 }}
+            style={{ padding: '6px 8px', borderRadius: 10 }}
             onClick={onBackToSetup}
-            title="Back to Setup"
+            aria-label="Back"
+            title="Back"
           >
-            <ArrowLeft size={14} />
-            {lang === 'hi' ? 'वापस' : lang === 'mr' ? 'मागे' : 'Back'}
+            <ChevronLeft size={16} />
           </button>
 
           <button

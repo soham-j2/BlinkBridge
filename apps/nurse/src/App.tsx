@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   Camera,
   Check,
   CheckCircle2,
+  ChevronLeft,
   Clock,
   Lock,
   MessageSquarePlus,
@@ -333,10 +333,11 @@ export function App() {
           <a
             href={`/patient/?session=${encodeURIComponent(sessionId)}`}
             className="btn btn-secondary"
-            style={{ padding: '5px 11px', fontSize: 13, textDecoration: 'none' }}
-            title="Back to BlinkBridge"
+            style={{ padding: '6px 8px', borderRadius: 10, textDecoration: 'none' }}
+            aria-label="Back"
+            title="Back"
           >
-            <ArrowLeft size={14} /> Back
+            <ChevronLeft size={16} />
           </a>
 
           <a
