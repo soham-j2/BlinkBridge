@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   Camera,
   Check,
   CheckCircle2,
@@ -328,28 +329,39 @@ export function App() {
   return (
     <div className="nurse-shell">
       <header className="nurse-header">
-        <a
-          href={`/patient/?session=${encodeURIComponent(sessionId)}`}
-          className="brand-row"
-          style={{ textDecoration: 'none', color: 'inherit' }}
-          title="Back to BlinkBridge Home"
-        >
-          <img
-            src="./logo-mark.png"
-            alt="BlinkBridge"
-            style={{ height: 36, width: 'auto', display: 'block' }}
-          />
-          <div>
-            <h1 style={{ margin: 0, fontSize: 22 }}>
-              {isHome ? 'BlinkBridge — Family Console' : 'BlinkBridge — Nurse Console'}
-            </h1>
-            <div style={{ fontSize: 14, color: 'var(--muted)' }}>
-              {isHome
-                ? 'Priority-sorted home requests & room status'
-                : 'Priority-sorted patient queue & bed health'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <a
+            href={`/patient/?session=${encodeURIComponent(sessionId)}`}
+            className="btn btn-secondary"
+            style={{ padding: '5px 11px', fontSize: 13, textDecoration: 'none' }}
+            title="Back to BlinkBridge"
+          >
+            <ArrowLeft size={14} /> Back
+          </a>
+
+          <a
+            href={`/patient/?session=${encodeURIComponent(sessionId)}`}
+            className="brand-row"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+            title="Back to BlinkBridge Home"
+          >
+            <img
+              src="./logo-mark.png"
+              alt="BlinkBridge"
+              style={{ height: 36, width: 'auto', display: 'block' }}
+            />
+            <div>
+              <h1 style={{ margin: 0, fontSize: 22 }}>
+                {isHome ? 'BlinkBridge — Family Console' : 'BlinkBridge — Nurse Console'}
+              </h1>
+              <div style={{ fontSize: 14, color: 'var(--muted)' }}>
+                {isHome
+                  ? 'Priority-sorted home requests & room status'
+                  : 'Priority-sorted patient queue & bed health'}
+              </div>
             </div>
-          </div>
-        </a>
+          </a>
+        </div>
 
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="pill" style={{ background: '#f4f4f5', color: '#18181b' }}>

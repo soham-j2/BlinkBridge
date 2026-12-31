@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   Bell,
   CameraOff,
   CheckCircle2,
@@ -14,7 +15,9 @@ import {
   Pause,
   Play,
   Send,
-  UserCheck
+  UserCheck,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import type { CareMode } from '@blinkbridge/shared';
 import {
@@ -23,8 +26,7 @@ import {
   saveLang,
   type AppLang
 } from '../interaction/i18n';
-import { getSavedVolume, saveVolume, speakTextAsync, stopSpeech } from '../interaction/speech';
-import { SpeakerVolumeControl } from './SpeakerVolumeControl';
+import { speakTextAsync, stopSpeech } from '../interaction/speech';
 
 export type GuideLang = AppLang;
 export type GuideProfile = 'standard' | 'pictures' | 'voice' | 'large_text' | 'single_card';
@@ -292,7 +294,6 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
   const [profile, setProfile] = useState<GuideProfile>('standard');
   const [stepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [volume, setVolume] = useState<number>(() => getSavedVolume());
   const [muted, setMuted] = useState(false);
   const [eyesShut, setEyesShut] = useState(false);
   const [blinkCue, setBlinkCue] = useState('');
@@ -319,7 +320,7 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
 
     const title = step.title[lang];
     const caption = step.caption[lang];
-    const speechPromise = speakTextAsync(`${title}. ${caption}`, { muted, volume, lang });
+    const speechPromise = speakTextAsync(`${title}. ${caption}`, { muted, lang });
 
     let cancelled = false;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -370,7 +371,7 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
       cancelled = true;
       stopSpeech();
     };
-  }, [stepIdx, lang, playing, muted, volume, step, steps.length]);
+  }, [stepIdx, lang, playing, muted, step, steps.length]);
 
   const nurseOffset =
     step.trackStage === 2 ? -42 : step.trackStage === 3 ? -72 : 0;
@@ -406,9 +407,21 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
   return (
     <div className={`guide-shell profile-${profile}`}>
       <header className="guide-header">
-        <button
-          type="button"
-          onClick={onBackToSetup}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ padding: '5px 11px', fontSize: 13 }}
+            onClick={onBackToSetup}
+            title="Back to Setup"
+          >
+            <ArrowLeft size={14} />
+            {lang === 'hi' ? 'वापस' : lang === 'mr' ? 'मागे' : 'Back'}
+          </button>
+
+          <button
+            type="button"
+            onClick={onBackToSetup}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -443,6 +456,7 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
             </div>
           </div>
         </button>
+        </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <select
@@ -482,18 +496,14 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
             ))}
           </select>
 
-          <SpeakerVolumeControl
-            volume={volume}
-            muted={muted}
-            theme="light"
-            buttonClassName="btn btn-secondary"
-            onChangeVolume={(next) => {
-              const saved = saveVolume(next);
-              setVolume(saved);
-              setMuted(saved === 0);
-            }}
-            onToggleMute={() => setMuted((m) => !m)}
-          />
+          <button
+            className="btn btn-secondary"
+            style={{ padding: '6px 12px', fontSize: 13 }}
+            onClick={() => setMuted((m) => !m)}
+            aria-label={muted ? 'Unmute guide' : 'Mute guide'}
+          >
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
 
           <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 13 }} onClick={onBackToSetup}>
             {lang === 'hi' ? 'सेटअप' : lang === 'mr' ? 'सेटअप' : 'Setup'}

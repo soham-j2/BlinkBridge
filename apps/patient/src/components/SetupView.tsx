@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   Camera,
   CheckCircle2,
   ExternalLink,
@@ -61,24 +62,36 @@ export const SetupView: React.FC<SetupViewProps> = ({
   return (
     <div className="setup-shell">
       <header className="setup-header">
-        <a
-          href={`${import.meta.env.BASE_URL}?session=${encodeURIComponent(getDemoSessionId())}`}
-          className="brand-row"
-          style={{ textDecoration: 'none', color: 'inherit' }}
-          title="BlinkBridge Home"
-        >
-          <img
-            src={`${import.meta.env.BASE_URL}logo-mark.png`}
-            alt="BlinkBridge"
-            style={{ height: 38, width: 'auto', display: 'block' }}
-          />
-          <div>
-            <h1 style={{ margin: 0, fontSize: 22 }}>BlinkBridge — Setup &amp; Blink Calibration</h1>
-            <div style={{ fontSize: 14, color: 'var(--setup-muted)' }}>
-              Local offline vision worker, blink meter &amp; mode selection
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ padding: '5px 11px', fontSize: 13 }}
+            onClick={() => window.history.back()}
+            title="Back"
+          >
+            <ArrowLeft size={14} /> Back
+          </button>
+
+          <a
+            href={`${import.meta.env.BASE_URL}?session=${encodeURIComponent(getDemoSessionId())}`}
+            className="brand-row"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+            title="BlinkBridge Home"
+          >
+            <img
+              src={`${import.meta.env.BASE_URL}logo-mark.png`}
+              alt="BlinkBridge"
+              style={{ height: 38, width: 'auto', display: 'block' }}
+            />
+            <div>
+              <h1 style={{ margin: 0, fontSize: 22 }}>BlinkBridge — Setup &amp; Blink Calibration</h1>
+              <div style={{ fontSize: 14, color: 'var(--setup-muted)' }}>
+                Local offline vision worker, blink meter &amp; mode selection
+              </div>
             </div>
-          </div>
-        </a>
+          </a>
+        </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="pill pill-neutral">
