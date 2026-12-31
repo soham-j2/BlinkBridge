@@ -17,18 +17,19 @@ const ttsCache = new Map<string, string>();
 let speakSeq = 0;
 
 const VOLUME_STORAGE_KEY = 'blinkbridge.volume';
+const DEFAULT_VOLUME = 0.05;
 
 export function getSavedVolume(): number {
-  if (typeof window === 'undefined') return 1;
+  if (typeof window === 'undefined') return DEFAULT_VOLUME;
   try {
     const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY);
-    if (raw === null) return 1;
+    if (raw === null) return DEFAULT_VOLUME;
     const parsed = Number(raw);
     if (!Number.isNaN(parsed)) return Math.min(1, Math.max(0, parsed));
   } catch {
     // ignore
   }
-  return 1;
+  return DEFAULT_VOLUME;
 }
 
 export function saveVolume(volume: number): number {

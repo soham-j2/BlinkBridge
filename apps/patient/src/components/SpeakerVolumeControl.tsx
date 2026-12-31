@@ -74,14 +74,14 @@ export const SpeakerVolumeControl: React.FC<SpeakerVolumeControlProps> = ({
           />
 
           <div className="volume-presets">
+            <button type="button" onClick={() => onChangeVolume(0.05)}>
+              5%
+            </button>
             <button type="button" onClick={() => onChangeVolume(0.25)}>
               25%
             </button>
             <button type="button" onClick={() => onChangeVolume(0.5)}>
               50%
-            </button>
-            <button type="button" onClick={() => onChangeVolume(1.0)}>
-              100%
             </button>
             <button type="button" onClick={onToggleMute}>
               {muted ? 'Unmute' : 'Mute'}
