@@ -7,7 +7,6 @@ import {
   EyeOff,
   Settings,
   Volume2,
-  VolumeX,
   Wifi,
   WifiOff
 } from 'lucide-react';
@@ -24,11 +23,12 @@ import {
   type AppLang
 } from '../interaction/i18n';
 import { getScreenGuidance } from '../interaction/screenGuidance';
-import { speakText } from '../interaction/speech';
+import { getSavedVolume, saveVolume, speakText } from '../interaction/speech';
 import { getDemoSessionId } from '../network/usePatientSocket';
 import type { BlinkEngineState } from '../vision/useBlinkEngine';
 import { MenuIcon } from './MenuIcon';
 import { RoomPanel } from './RoomPanel';
+import { SpeakerVolumeControl } from './SpeakerVolumeControl';
 
 export type PatientDisplayMode = 'pictures_voice' | 'large_card' | 'audio_first';
 
@@ -83,6 +83,7 @@ export const PatientView: React.FC<PatientViewProps> = ({
 }) => {
   const [mode, setMode] = useState<PatientDisplayMode>('pictures_voice');
   const [lang, setLang] = useState<AppLang>(() => getSavedLang());
+  const [volume, setVolume] = useState<number>(() => getSavedVolume());
   const [muted, setMuted] = useState(false);
   const [showRoomPanel, setShowRoomPanel] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -125,12 +126,12 @@ export const PatientView: React.FC<PatientViewProps> = ({
       const key = `watch:${context.watchPromptCount}`;
       if (lastWatchSpokenRef.current !== key) {
         lastWatchSpokenRef.current = key;
-        speakText(timings.watchMode.promptText, { muted, lang: 'en' });
+        speakText(timings.watchMode.promptText, { muted, volume, lang: 'en' });
       }
     } else if (stateName !== 'WATCH' || context.watchPhase !== 'prompting') {
       lastWatchSpokenRef.current = null;
     }
-  }, [stateName, context.watchPhase, context.watchPromptCount, context.watchPausedByCamera, muted]);
+  }, [stateName, context.watchPhase, context.watchPromptCount, context.watchPausedByCamera, muted, volume]);
 
   // Speak screen guidance once per state/requestId+status; in SCANNING, speak only when the
   // highlighted card actually changes so audio always matches what is on screen.
@@ -156,9 +157,9 @@ export const PatientView: React.FC<PatientViewProps> = ({
     const dedupKey = `${lang}:${reqId}:${guidance.key}:${spokenText}`;
     if (lastSpokenGuidanceRef.current !== dedupKey) {
       lastSpokenGuidanceRef.current = dedupKey;
-      speakText(spokenText, { muted, lang });
+      speakText(spokenText, { muted, volume, lang });
     }
-  }, [stateName, guidance?.key, localizedGuidanceText, context.pendingRequest, context.activeRequest?.requestId, muted, lang]);
+  }, [stateName, guidance?.key, localizedGuidanceText, context.pendingRequest, context.activeRequest?.requestId, muted, volume, lang]);
 
   // Speak highlighted item only when menuId or highlightedIndex changes during SCANNING
   useEffect(() => {
@@ -166,9 +167,9 @@ export const PatientView: React.FC<PatientViewProps> = ({
     const scanKey = `${lang}:${context.menuId}:${context.highlightedIndex}`;
     if (lastSpokenScanKeyRef.current !== scanKey) {
       lastSpokenScanKeyRef.current = scanKey;
-      speakText(localizedHighlighted.spoken, { muted, lang });
+      speakText(localizedHighlighted.spoken, { muted, volume, lang });
     }
-  }, [stateName, context.menuId, context.highlightedIndex, highlightedItem, localizedHighlighted, muted, lang]);
+  }, [stateName, context.menuId, context.highlightedIndex, highlightedItem, localizedHighlighted, muted, volume, lang]);
 
   const isResting = stateName === 'RESTING';
   const showRoomInPatient =
@@ -306,14 +307,18 @@ export const PatientView: React.FC<PatientViewProps> = ({
               <option value="audio_first">{ui.audioFirst}</option>
             </select>
 
-            <button
-              className="patient-staff-btn compact"
-              onClick={() => setMuted((m) => !m)}
-              aria-label={muted ? 'Unmute voice' : 'Mute voice'}
-              title={muted ? 'Unmute voice' : 'Mute voice'}
-            >
-              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-            </button>
+            <SpeakerVolumeControl
+              volume={volume}
+              muted={muted}
+              theme="dark"
+              buttonClassName="patient-staff-btn compact"
+              onChangeVolume={(next) => {
+                const saved = saveVolume(next);
+                setVolume(saved);
+                setMuted(saved === 0);
+              }}
+              onToggleMute={() => setMuted((m) => !m)}
+            />
 
             <button
               className="patient-staff-btn compact"

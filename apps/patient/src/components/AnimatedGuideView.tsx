@@ -14,9 +14,7 @@ import {
   Pause,
   Play,
   Send,
-  UserCheck,
-  Volume2,
-  VolumeX
+  UserCheck
 } from 'lucide-react';
 import type { CareMode } from '@blinkbridge/shared';
 import {
@@ -25,7 +23,8 @@ import {
   saveLang,
   type AppLang
 } from '../interaction/i18n';
-import { speakTextAsync, stopSpeech } from '../interaction/speech';
+import { getSavedVolume, saveVolume, speakTextAsync, stopSpeech } from '../interaction/speech';
+import { SpeakerVolumeControl } from './SpeakerVolumeControl';
 
 export type GuideLang = AppLang;
 export type GuideProfile = 'standard' | 'pictures' | 'voice' | 'large_text' | 'single_card';
@@ -293,6 +292,7 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
   const [profile, setProfile] = useState<GuideProfile>('standard');
   const [stepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
+  const [volume, setVolume] = useState<number>(() => getSavedVolume());
   const [muted, setMuted] = useState(false);
   const [eyesShut, setEyesShut] = useState(false);
   const [blinkCue, setBlinkCue] = useState('');
@@ -319,7 +319,7 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
 
     const title = step.title[lang];
     const caption = step.caption[lang];
-    const speechPromise = speakTextAsync(`${title}. ${caption}`, { muted, lang });
+    const speechPromise = speakTextAsync(`${title}. ${caption}`, { muted, volume, lang });
 
     let cancelled = false;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -370,7 +370,7 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
       cancelled = true;
       stopSpeech();
     };
-  }, [stepIdx, lang, playing, muted, step, steps.length]);
+  }, [stepIdx, lang, playing, muted, volume, step, steps.length]);
 
   const nurseOffset =
     step.trackStage === 2 ? -42 : step.trackStage === 3 ? -72 : 0;
@@ -482,14 +482,18 @@ export const AnimatedGuideView: React.FC<AnimatedGuideViewProps> = ({
             ))}
           </select>
 
-          <button
-            className="btn btn-secondary"
-            style={{ padding: '6px 12px', fontSize: 13 }}
-            onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? 'Unmute guide' : 'Mute guide'}
-          >
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
+          <SpeakerVolumeControl
+            volume={volume}
+            muted={muted}
+            theme="light"
+            buttonClassName="btn btn-secondary"
+            onChangeVolume={(next) => {
+              const saved = saveVolume(next);
+              setVolume(saved);
+              setMuted(saved === 0);
+            }}
+            onToggleMute={() => setMuted((m) => !m)}
+          />
 
           <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 13 }} onClick={onBackToSetup}>
             {lang === 'hi' ? 'सेटअप' : lang === 'mr' ? 'सेटअप' : 'Setup'}

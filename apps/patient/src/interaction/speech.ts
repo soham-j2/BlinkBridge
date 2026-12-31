@@ -16,6 +16,36 @@ let configChecked = false;
 const ttsCache = new Map<string, string>();
 let speakSeq = 0;
 
+const VOLUME_STORAGE_KEY = 'blinkbridge.volume';
+
+export function getSavedVolume(): number {
+  if (typeof window === 'undefined') return 1;
+  try {
+    const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (raw === null) return 1;
+    const parsed = Number(raw);
+    if (!Number.isNaN(parsed)) return Math.min(1, Math.max(0, parsed));
+  } catch {
+    // ignore
+  }
+  return 1;
+}
+
+export function saveVolume(volume: number): number {
+  const clamped = Math.min(1, Math.max(0, volume));
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(VOLUME_STORAGE_KEY, String(clamped));
+    } catch {
+      // ignore
+    }
+  }
+  if (activeAudio) {
+    activeAudio.volume = clamped;
+  }
+  return clamped;
+}
+
 const LANG_BCP47: Record<AppLang, string> = {
   en: 'en-IN',
   hi: 'hi-IN',
@@ -84,6 +114,7 @@ async function tryElevenLabs(
   text: string,
   lang: AppLang,
   seq: number,
+  volume: number,
   onDone?: () => void
 ): Promise<boolean> {
   if (!elevenLabsAvailable || typeof fetch === 'undefined') return false;
@@ -119,6 +150,7 @@ async function tryElevenLabs(
       }
     }
     const audio = new Audio(objectUrl);
+    audio.volume = volume;
     activeAudio = audio;
     audio.onended = () => {
       if (activeAudio === audio) activeAudio = null;
@@ -137,9 +169,10 @@ async function tryElevenLabs(
 
 export function speakText(
   text: string,
-  options?: { muted?: boolean; rate?: number; lang?: AppLang; onDone?: () => void }
+  options?: { muted?: boolean; rate?: number; lang?: AppLang; volume?: number; onDone?: () => void }
 ): void {
-  if (options?.muted || typeof window === 'undefined' || !text.trim()) {
+  const volume = Math.min(1, Math.max(0, options?.volume ?? getSavedVolume()));
+  if (options?.muted || volume <= 0 || typeof window === 'undefined' || !text.trim()) {
     options?.onDone?.();
     return;
   }
@@ -156,20 +189,20 @@ export function speakText(
   }
 
   if (configChecked && elevenLabsAvailable) {
-    void tryElevenLabs(text, lang, seq, options?.onDone).then((played) => {
+    void tryElevenLabs(text, lang, seq, volume, options?.onDone).then((played) => {
       if (!played && seq === speakSeq) {
-        speakWithBrowserVoice(text, lang, options?.rate, false, options?.onDone);
+        speakWithBrowserVoice(text, lang, options?.rate, volume, false, options?.onDone);
       }
     });
     return;
   }
 
-  speakWithBrowserVoice(text, lang, options?.rate, false, options?.onDone);
+  speakWithBrowserVoice(text, lang, options?.rate, volume, false, options?.onDone);
 }
 
 export function speakTextAsync(
   text: string,
-  options?: { muted?: boolean; rate?: number; lang?: AppLang }
+  options?: { muted?: boolean; rate?: number; lang?: AppLang; volume?: number }
 ): Promise<void> {
   return new Promise((resolve) => {
     let settled = false;
@@ -193,6 +226,7 @@ function speakWithBrowserVoice(
   text: string,
   lang: AppLang,
   rate?: number,
+  volume = 1.0,
   skipCustomVoice = false,
   onDone?: () => void
 ): void {
@@ -215,7 +249,7 @@ function speakWithBrowserVoice(
           }
           utterance.rate = rate ?? 0.96;
           utterance.pitch = 1.02;
-          utterance.volume = 1.0;
+          utterance.volume = volume;
           activeUtterance = utterance;
           utterance.onend = () => {
             if (activeUtterance === utterance) activeUtterance = null;
@@ -225,7 +259,7 @@ function speakWithBrowserVoice(
             if (activeUtterance === utterance) activeUtterance = null;
             // If an Online/Natural voice failed (e.g. offline), retry with OS default voice
             if (!skipCustomVoice && voice) {
-              speakWithBrowserVoice(text, lang, rate, true, onDone);
+              speakWithBrowserVoice(text, lang, rate, volume, true, onDone);
             } else {
               playFallbackCue();
               onDone?.();
